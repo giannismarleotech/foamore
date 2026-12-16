@@ -8,7 +8,11 @@ const opts=(a,v)=>a.map(x=>'<option '+(x===v?'selected':'')+'>'+esc(x)+'</option
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{p.classList.toggle('biz',b.id==='business');$('tools').hidden=b.id==='business'}))
 $('business').onclick=async()=>{
  show('business','').textContent='Gegevens ophalen…'
- const d=await call('crm')
+ let d
+ try{d=await call('crm')}catch(error){
+ if(p.classList.contains('biz')){p.innerHTML='<div style="padding:24px">Laden mislukt. <button id="retry">Opnieuw proberen</button></div>';$('retry').onclick=()=>$('business').click()}
+ note(error.message);return
+ }
  mailReady=d.mailReady;mailLog=d.mailLog||{};rows=d.rows;rev=d.rev;inbox=d.inbox.map(x=>({id:x.id,date:x.date,name:x.naam,car:x.wagen,service:[x.dienst,x.coatingpakket].filter(Boolean).join(' '),phone:x.telefoon,email:x.email,notes:x.bericht,source:'Website',status:states[0],price:0,hours:0,cost:0,extra:0}))
  if(p.classList.contains('biz'))draw()
 }
@@ -61,10 +65,53 @@ function draw(){
  const tools=['Boeking','Boeking','Klant','Uitgave','Aanvraag','','Inkomst','Boeking','Uren','Materiaal','Campagne','Boeking']
  const dated=![2,4,5,9,10].includes(tab)
  p.innerHTML=`<div class="rail"><small>FOAMORÉ　/　HQ</small>${order.map(i=>`<button data-tab="${i}" class="${i===tab?'chosen':''}"><span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="${icon[i]}"/></svg></span>${tabs[i]}${i===4?' · '+pending.length:''}</button>`).join('')}<img src="/img/hero/cayenne-studio-m-optimized.webp" alt=""></div>
- <div class="desk"><div class="bar"><h1>${tabs[tab]}</h1><div class="actions">${dated?`<select aria-label="Jaar" id="yr">${opts([...new Set([year,today().slice(0,4),...all.map(r=>r.date.slice(0,4))])].sort(),year)}</select><select id="mo" aria-label="Maand"><option value="">Heel het jaar</option>${months.map((m,i)=>{const v=String(i+1).padStart(2,'0');return '<option value="'+v+'" '+(month===v?'selected':'')+'>'+m+'</option>'}).join('')}</select>`:''}
+ <div class="desk"><div class="bar"><h1>${tabs[tab]}</h1><div class="actions">${dated?`<select aria-label="Jaar" id="yr">${opts([...new Set([year,today().slice(0,4),...all.map(r=>r.date.slice(0,4))])].sort(),year)}</select><select id="mo" aria-label="Maand"><option value="">Heel jaar</option>${months.map((m,i)=>{const v=String(i+1).padStart(2,'0');return '<option value="'+v+'" '+(month===v?'selected':'')+'>'+m+'</option>'}).join('')}</select>`:''}
  ${tab===0?'<button id="expense">+ Uitgave</button>':''}${tools[tab]?'<button class="gold" id="add">+ '+tools[tab]+'</button>':''}</div></div>
  ${[0,7,11].includes(tab)?stats+`<p class="muted">Marge ${pct}　·　${rate} per uur　·　Vóór eigen loon en belastingen. Alleen afgewerkte boekingen en losse inkomsten en kosten.</p>`+charts:''}
  <article><div class="bar"><h3>${['Recente opdrachten','Planning & historiek','Klantenbestand','Losse uitgaven','Open aanvragen','Leads importeren','Omzet & overige inkomsten','Per behandeling','Uren per werkdag','Producten','Campagnes','Maandrapporten · '+year][tab]}</h3><div class="actions" id="buttons"></div></div><div id="listbiz"></div></article><div id="morebiz"></div><dialog id="modal"></dialog></div>`
+ const dock=document.createElement('div')
+ dock.className='dock'
+ dock.setAttribute('role','navigation')
+ dock.setAttribute('aria-label','Snelmenu')
+ const moreMenu=document.createElement('dialog')
+ moreMenu.id='menuSheet'
+ moreMenu.innerHTML='<div class="bar"><h3>Alle onderdelen</h3><button type="button">Sluiten</button></div><div class="choices"></div>'
+ moreMenu.querySelector('button').onclick=()=>moreMenu.close()
+ moreMenu.onclick=e=>{if(e.target===moreMenu)moreMenu.close()}
+ const fast=[0,1,2,8]
+ for(const i of [...fast,-1]){
+ const b=document.createElement('button')
+ b.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="'+(icon[i]||'M3 6h18M3 12h18M3 18h18')+'"/></svg>'+({0:'Overzicht',1:'Boekingen',2:'Klanten',8:'Uren','-1':'Meer'})[i]
+ if(i===tab||i===-1&&!fast.includes(tab))b.setAttribute('aria-current','page')
+ if(i===-1)b.onclick=()=>moreMenu.showModal()
+ else b.dataset.tab=i
+ dock.append(b)
+ }
+ p.querySelectorAll('.rail button').forEach(b=>moreMenu.lastElementChild.append(b.cloneNode(true)))
+ p.append(dock,moreMenu)
+ const title=p.querySelector('h1')
+ if($('add'))title.after($('add'))
+
+ if($('add'))title.parentNode.classList.add('topline')
+ function cards(){
+ for(const table of p.querySelectorAll('table:not(.ready)')){
+ table.classList.add('ready')
+ const heads=Array.from(table.querySelectorAll('th'),h=>h.textContent)
+ for(const tr of table.querySelectorAll('tbody tr')){
+ const cells=Array.from(tr.cells)
+ cells.forEach((c,i)=>c.dataset.label=heads[i])
+ if(cells.length<7)continue
+ const extra=document.createElement('td'),toggle=document.createElement('button')
+ extra.className='expand'
+ const keep=heads.length===11?[0,1,3,4,6,9]:[0,1,2,3]
+ cells.forEach((c,i)=>{if(!keep.includes(i))c.classList.add('secondary')})
+ toggle.textContent='Meer details  ＋'
+ toggle.setAttribute('aria-expanded','false')
+ toggle.onclick=()=>{const on=tr.classList.toggle('expanded');toggle.textContent=on?'Minder details  −':'Meer details  ＋';toggle.setAttribute('aria-expanded',String(on))}
+ extra.append(toggle);tr.append(extra)
+ }
+ }
+ }
  p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;draw();scrollTo(0,0)})
  if(dated){$('yr').onchange=e=>{year=e.target.value;draw()};$('mo').onchange=e=>{month=e.target.value;draw()}}
  if($('expense'))$('expense').onclick=()=>edit({status:'Uitgave'})
@@ -88,8 +135,8 @@ function draw(){
  btn('Afdrukken / PDF',()=>window.print())
  more.innerHTML='<article><h3>Kostenverdeling · geselecteerde periode</h3>'+table(['Soort','Bedrag'],[['Producten en verbruik',cash(sum(done,r=>r.cost))],['Andere opdrachtkosten',cash(sum(done,r=>r.extra))],['Losse onkosten',cash(sum(period.filter(r=>r.status==='Uitgave'),cost))],['Resultaat',tone(net)]])+'</article>'
  }
- const search=document.createElement('input');search.type='search';search.placeholder='Zoeken…';if(![7,11].includes(tab))$('buttons').prepend(search)
- btn('CSV ↓',()=>csv(tabs[tab],Array.from(root.querySelectorAll('tr'),tr=>Array.from(tr.cells,c=>c.innerText))))
+ const search=document.createElement('input');search.type='search';search.setAttribute('aria-label','Zoek in dit overzicht');search.placeholder='Zoeken…';if(![7,11].includes(tab))$('buttons').prepend(search)
+ btn('CSV ↓',()=>csv(tabs[tab],Array.from(root.querySelectorAll('tr'),tr=>Array.from(tr.cells).filter(c=>!c.classList.contains('expand')).map(c=>c.textContent))))
  function list(){
  const q=search.value.toLowerCase(),filter=a=>a.filter(r=>[...Object.values(r),by(r.job)?.name].join(' ').toLowerCase().includes(q))
  const jobRows=tab===4?pending:work.filter(inPeriod)
@@ -106,7 +153,7 @@ function draw(){
  case 10:root.innerHTML=table(['Onderwerp','Streefdatum','Doelgroep','Status'],filter(kind('Campagne')).map(r=>[rowlink(r),esc(r.date),audience().length+' contacten',mailLog[r.id]==='accepted'?'Aanvaard door Brevo':mailLog[r.id]?'Controleer Brevo':'Concept']));break
  default:root.innerHTML=table(['Klant','Datum','Wagen','Dienst','Status','Uren','Prijs','Product','Extra','Marge','Per uur'],filter(jobRows).slice(0,tab===0?6:Infinity).map(r=>[rowlink(r),esc(r.date+' '+(r.time||'')),esc(r.car),esc(r.service),esc(r.status),r.hours,cash(r.price),cash(r.cost),cash(r.extra),tone(margin(r)),r.hours?cash(margin(r)/r.hours):'—']))
  }
- wire()
+ cards();wire()
  }
  search.oninput=list;list()
 }
@@ -123,7 +170,7 @@ function special(r){
  if(['Verbruik','Aanvulling'].includes(k))fields+=select('material','Materiaal',kind('Materiaal'))+input('qty','Aantal eenheden')
  if(k==='Campagne')fields+=input('name','Onderwerp','text','Een frisse start voor je wagen')+input('photo','Foto (https)','url','https://foamoredetailing.be/img/hero/cayenne-studio-m-optimized.webp',false)+input('url','Afspraaklink','url','https://foamoredetailing.be/') 
  d.innerHTML='<form><div class="bar"><h3>'+k+'</h3><button type="button" id="cancelbiz">Sluiten</button></div><div class="fields">'+fields+'</div><label>'+(k==='Campagne'?'E-mailtekst':'Notities')+'<textarea rows="4" name="notes">'+esc(r.notes??(k==='Campagne'?'Zin om je wagen weer te laten blinken? Ontdek onze behandelingen en plan je volgende bezoek.':''))+'</textarea></label><div class="actions"><button class="gold">Bewaren</button>'+(r.id?'<button type="button" id="removebiz">Verwijder</button>':'')+'</div><div id="previewbiz"></div></form>'
- d.showModal();$('cancelbiz').onclick=()=>d.close()
+ d.showModal();d.scrollTop=0;$('cancelbiz').onclick=()=>d.close()
  if(mailLog[r.id]){d.querySelectorAll('input,textarea,.gold,#removebiz').forEach(b=>b.disabled=true)}
  const f=d.querySelector('form'),get=()=>({...r,...Object.fromEntries(new FormData(f))}),rest=rows.filter(a=>a.id!==r.id)
  if(r.id)$('removebiz').onclick=()=>{if(confirm('Verwijderen?'))save(rest)}
@@ -161,7 +208,7 @@ function special(r){
 function edit(r){
  const x=r.status===states[3],d=$('modal'),field=(k,l,t='text')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(r[k]??(t==='date'?today():t==='number'?0:''))}" ${['date','name','service'].includes(k)?'required':''} ${t==='number'?'min="0" step="0.01" required':''}></label>`
  d.innerHTML=`<form><div class="bar"><h3>${x?'Uitgave':'Opdracht'}</h3><button type="button" id="closebiz">Sluiten</button></div><div class="fields">${field('name',x?'Omschrijving':'Klant')+field('date','Datum','date')+field('service',x?'Categorie':'Behandeling')}${x?'':`<label>Status<select name="status">${opts(states.filter(a=>a!==states[3]),r.status||states[1])}</select></label>${field('time','Uur','time')+field('car','Wagen')+field('source','Herkomst')+field('phone','Telefoon','tel')+field('email','E-mail','email')+field('price','Prijs (€)','number')+field('hours','Basisuren zonder tijdregels','number')+field('cost','Losse producten (€)','number')}`}${field('extra',x?'Bedrag (€)':'Andere kosten (€)','number')}</div><label>Notities<textarea name="notes">${esc(r.notes)}</textarea></label><div class="result"></div><div class="actions"><button class="gold">Bewaren</button>${r.id?'<button type="button" id="delbiz">Verwijder</button>':''}${x?'':'<button type="button" id="agenda">Google Agenda ↗</button><button type="button" id="repeat">Nieuwe opdracht voor klant</button>'}</div></form>`
- d.showModal();$('closebiz').onclick=()=>d.close()
+ d.showModal();d.scrollTop=0;$('closebiz').onclick=()=>d.close()
  const form=d.querySelector('form'),get=()=>{let a=Object.fromEntries(new FormData(form));for(const k of ['price','hours','cost','extra'])a[k]=Number(a[k]||0);if(x)a.status=states[3];return a}
  form.oninput=()=>{const a=totals({...get(),id:r.id||"new"});d.querySelector('.result').textContent=x?cash(a.extra):'Marge '+cash(margin(a))+'   ·   Per uur '+(a.hours?cash(margin(a)/a.hours):'—')}
  form.oninput()
@@ -192,3 +239,4 @@ function importFile(s,all){
  if(confirm(added.length+' nieuwe aanvragen toevoegen?'))save([...rows,...added])
 }
 })()
+

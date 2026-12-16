@@ -17,7 +17,7 @@ window.onbeforeunload=e=>{if(!equal(data,saved)){e.preventDefault();e.returnValu
 async function init(){
  const r=await call('load')
  live=r.live||{};saved=r.draft||live;data={...saved}
- $('login').hidden=true;$('app').hidden=false;change();overview()
+ $('login').hidden=true;$('app').hidden=false;change();if(matchMedia('(max-width:970px)').matches)$('business').click();else overview()
 }
 $('login').onsubmit=async e=>{e.preventDefault();await call('login',$('pw').value.trim());$('pw').value='';await init()}
 $('exit').onclick=async()=>{if(!equal(data,saved)&&!confirm('Niet-opgeslagen wijzigingen verlaten?'))return;await call('logout');window.onbeforeunload=null;location.reload()}
@@ -146,10 +146,11 @@ function selectItem(id){
  }
  const reset=document.createElement('button');reset.textContent='Origineel herstellen';reset.onclick=()=>{delete data[id];delete data[id+'alt'];change();selectItem(id)};f.append(reset)
 }
-init().catch(e=>{if($('login').hidden)note(e.message)})
+window.addEventListener('DOMContentLoaded',()=>init().catch(e=>{$('login').hidden=false;if(!e.message.includes('Meld je'))note(e.message)}))
 $('find').oninput=()=>{
  const q=$('find').value.toLowerCase().trim().split(/\s+/)
  const all=paths.filter(path=>q.every(word=>decodeURI(path).toLowerCase().includes(word)))
  $('pages').replaceChildren(new Option(all.length?'Kies pagina ('+all.length+')':'Geen resultaten',''))
  all.forEach(path=>$('pages').add(new Option(path==='/'?'Home':decodeURI(path).replaceAll('-',' ').replaceAll('/',' › ').trim(),path)))
 }
+
