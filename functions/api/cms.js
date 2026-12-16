@@ -36,10 +36,45 @@ if(op==='login'){
 }
 const key='sessions/'+digest(req.headers.get('cookie')?.match(/(?:^|; )__Host-studio=([^;]+)/)?.[1]||'')
 if(!(await read(key)>Date.now()))return reply({},401)
+if(op==='campaign'){
+ if(!env.BREVO_API_KEY||!env.BREVO_SENDER||!Number(env.BREVO_FOLDER))return reply({error:'Brevo is nog niet ingesteld.'},503)
+ const {id,rev,html,count}=await req.json()
+ const state=await stmt("SELECT v,rev FROM studio WHERE k='crm'").first()
+ if(!state||state.rev!==rev)return reply({},409)
+ const rows=JSON.parse(state.v),campaign=rows.find(a=>a.id===id&&a.status==='Campagne')
+ const contacts=rows.filter(a=>a.status==='Klant'&&a.email),email=a=>a.email.trim().toLowerCase()
+ const addresses=[...new Set(contacts.filter(a=>a.optin==='Ja').map(email))].filter(e=>!contacts.some(a=>email(a)===e&&a.optin!=='Ja'))
+ if(!campaign||!addresses.length||count!==addresses.length||addresses.length>35||typeof html!=='string'||!html.includes('{{ unsubscribe }}')||html.length>60000)return reply({},400)
+ const key='campaign/'+id
+ const lock=await stmt("INSERT OR IGNORE INTO studio(k,v) VALUES(?,?)",key,'processing').run()
+ if(!lock.meta.changes)return reply({},409)
+ async function post(path,payload){
+  const res=await fetch('https://api.brevo.com/v3/'+path,{method:'POST',headers:{'api-key':env.BREVO_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(payload)})
+  if(!res.ok)throw Error('Brevo')
+  const body=await res.text();return body?JSON.parse(body):{}
+ }
+ let sending=false
+ try{
+  const list=await post('contacts/lists',{name:'Foamoré '+randomUUID(),folderId:Number(env.BREVO_FOLDER)})
+  if(!list.id)throw Error()
+  for(const address of addresses)await post('contacts',{email:address,listIds:[list.id],updateEnabled:true})
+  const c=await post('emailCampaigns',{name:'Foamoré '+campaign.date+' '+id.slice(-6),subject:campaign.name,sender:{name:'Foamoré Detailing',email:env.BREVO_SENDER},htmlContent:html,recipients:{listIds:[list.id]}})
+  if(!c.id)throw Error()
+  if((await stmt("SELECT rev FROM studio WHERE k='crm'").first()).rev!==rev)throw Error()
+  sending=true
+  await post('emailCampaigns/'+c.id+'/sendNow')
+  await store.set(key,'accepted')
+  return reply({accepted:true})
+ }catch{
+  if(!sending)await store.delete(key)
+  return reply({},502)
+ }
+}
 if(op==='crm'){
+ const sent=await stmt("SELECT k,v FROM studio WHERE k LIKE ?","campaign/%").all()
  const state=await stmt("SELECT v,rev FROM studio WHERE k='crm'").first()
  const inbox=await stmt("SELECT k,v FROM studio WHERE k LIKE 'inbox/%' ORDER BY rowid DESC LIMIT 500").all()
- return reply({rev:state?.rev||0,rows:state?JSON.parse(state.v):[],inbox:inbox.results.map(r=>({...JSON.parse(r.v),id:r.k}))})
+ return reply({mailReady:!!(env.BREVO_API_KEY&&env.BREVO_SENDER&&Number(env.BREVO_FOLDER)),mailLog:Object.fromEntries(sent.results.map(a=>[a.k.slice(9),a.v])),rev:state?.rev||0,rows:state?JSON.parse(state.v):[],inbox:inbox.results.map(r=>({...JSON.parse(r.v),id:r.k}))})
 }
 if(op==='savecrm'){
  const {rows,rev}=await req.json(),v=JSON.stringify(rows)

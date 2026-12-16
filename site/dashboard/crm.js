@@ -2,70 +2,176 @@
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Brussels'})
 const cash=x=>x.toLocaleString('nl-BE',{style:'currency',currency:'EUR'}),sum=(a,f)=>a.reduce((s,r)=>s+f(r),0),cost=r=>r.cost+r.extra,margin=r=>r.price-cost(r)
-const tabs=['Overzicht','Opdrachten','Klanten','Uitgaven','Aanvragen','Koppelingen'],states=['Aanvraag','Gepland','Afgewerkt','Uitgave','Geannuleerd']
-let rows=[],rev,inbox=[],tab=0,year=today().slice(0,4),month='',p=$('panel')
+const tabs=['Dashboard','Boekingen','Klanten','Onkosten','Aanvragen','Koppelingen','Inkomsten','Winst & analyse','Uurregistratie','Voorraad & materialen','E-mailmarketing','Rapporten'],states=['Aanvraag','Gepland','Afgewerkt','Uitgave','Geannuleerd']
+let mailReady=false,mailLog={},rows=[],rev,inbox=[],tab=0,year=today().slice(0,4),month='',p=$('panel')
 const opts=(a,v)=>a.map(x=>'<option '+(x===v?'selected':'')+'>'+esc(x)+'</option>').join('')
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{p.classList.toggle('biz',b.id==='business');$('tools').hidden=b.id==='business'}))
 $('business').onclick=async()=>{
  show('business','').textContent='Gegevens ophalen…'
  const d=await call('crm')
- rows=d.rows;rev=d.rev;inbox=d.inbox.map(x=>({id:x.id,date:x.date,name:x.naam,car:x.wagen,service:[x.dienst,x.coatingpakket].filter(Boolean).join(' '),phone:x.telefoon,email:x.email,notes:x.bericht,source:'Website',status:states[0],price:0,hours:0,cost:0,extra:0}))
+ mailReady=d.mailReady;mailLog=d.mailLog||{};rows=d.rows;rev=d.rev;inbox=d.inbox.map(x=>({id:x.id,date:x.date,name:x.naam,car:x.wagen,service:[x.dienst,x.coatingpakket].filter(Boolean).join(' '),phone:x.telefoon,email:x.email,notes:x.bericht,source:'Website',status:states[0],price:0,hours:0,cost:0,extra:0}))
  if(p.classList.contains('biz'))draw()
 }
 async function save(next){
+ const ids=new Map(next.map(r=>[r.id,r]))
+ if(next.some(r=>r.job&&!['Afgewerkt','Gepland'].includes(ids.get(r.job)?.status)||r.material&&!ids.has(r.material)))return alert('Verwijder eerst gekoppelde uren of voorraadbewegingen.')
+ if(next.some(r=>r.status==='Materiaal'&&round(qty(r,next))<0))return alert('Onvoldoende voorraad. Registreer eerst een aanvulling.')
  try{
  const d=await call('savecrm',JSON.stringify({rows:next,rev}))
  rev=d.rev;rows=next;if(p.classList.contains('biz'))draw();note('Bewaard')
  }catch(e){alert(e.message.includes('409')?'Elders gewijzigd. Open Klanten & opdrachten opnieuw.':e.message)}
 }
 const group=(a,f)=>Array.from(Map.groupBy(a,f))
+const types=['Klant','Materiaal','Verbruik','Uren','Campagne','Inkomst','Aanvulling']
+const kind=k=>rows.filter(r=>r.status===k)
+const jobs=()=>rows.filter(r=>['Gepland','Afgewerkt'].includes(r.status))
+const by=id=>rows.find(r=>r.id===id)
+const linked=(id,t)=>kind(t).filter(r=>r.job===id)
+const qty=(r,list=rows)=>list.reduce((v,a)=>a.material===r.id?v+(a.status==='Aanvulling'?1:-1)*a.qty:v,r.qty)
+const round=v=>+v.toFixed(3)
+const totals=r=>({...r,hours:round(r.hours+sum(linked(r.id,'Uren'),a=>a.hours)),cost:Math.round((r.cost+sum(linked(r.id,'Verbruik'),a=>a.unitPrice*a.qty))*100)/100})
+const email=r=>(r.email||'').trim().toLowerCase()
+const audience=()=>[...new Set(kind('Klant').filter(r=>r.optin==='Ja'&&email(r)).map(email))].filter(e=>!kind('Klant').some(r=>email(r)===e&&r.optin!=='Ja'))
+function csv(name,lines){
+ const s=lines.map(row=>row.map(v=>'"'+String(v??'').replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n')
+ download(name+'.csv','text/csv','\ufeff'+s)
+}
+function download(name,mime,data){
+ const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(new Blob([data],{type:mime}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+const table=(heads,lines)=>lines.length?'<div class="scroll"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+lines.map(a=>'<tr>'+a.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p>Nog geen gegevens voor deze selectie.</p>'
+const tone=v=>'<b class="'+(v<0?'neg':'pos')+'">'+cash(v)+'</b>'
+const rowlink=(r,label=r.name)=>'<button class="link" data-key="'+esc(r.id)+'">'+esc(label)+'</button>'
+const months='Jan Feb Mrt Apr Mei Jun Jul Aug Sep Okt Nov Dec'.split(' ')
+const order=[0,1,2,4,6,3,7,8,9,10,11,5]
+const icon=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4','M4 21v-2a7 5 0 0 1 14 0v2 M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0','M4 5l15 15m-12 0h12V8','M3 5h18v14H3z M3 6l9 7 9-7','M8 16l8-8 M11 7l3-3a5 5 0 0 1 7 7l-3 3 M13 17l-3 3a5 5 0 1 1-7-7l3-3','M4 19L19 4M7 4h12v12','M3 18l6-8 5 4 7-10 M3 21h18','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 6v6l4 2','M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10','M3 10v5h5l12 5V4L8 10z M8 10v5l2 6H6l-2-6','M4 3h16v18H4z M8 7h8 M8 11h8 M8 15h5']
 function draw(){
- const all=[...rows,...inbox.filter(x=>!rows.some(r=>r.id===x.id))].sort((a,b)=>b.date.localeCompare(a.date))
- const period=all.filter(r=>r.date.startsWith(year+(month?'-'+month:''))),done=period.filter(r=>r.status===states[2]),paid=period.filter(r=>[states[2],states[3]].includes(r.status))
- const sales=sum(done,r=>r.price),out=sum(paid,cost),hours=sum(done,r=>r.hours),pending=all.filter(r=>r.status===states[0])
- const months=Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0'))
- const bars=months.map(m=>{const a=all.filter(r=>r.date.startsWith(year+'-'+m)&&[states[2],states[3]].includes(r.status));return [sum(a,r=>r.price),sum(a,cost)]}),max=Math.max(1,...bars.flat())
- const services=group(done,r=>r.service).map(([k,a])=>[k,sum(a,r=>r.price)]).sort((a,b)=>b[1]-a[1])
- p.innerHTML=`<div class="bar"><div><small>FOAMORÉ   /   BUSINESS</small><h1>${tabs[tab]}</h1></div><div class="actions"><button id="expense">+ Uitgave</button><button class="gold" id="add">+ Opdracht</button></div></div>
- <div class="tabs">${tabs.map((t,i)=>`<button class="${i===tab?'chosen':''}">${t}${i===4?' · '+pending.length:''}</button>`).join('')}</div>
- <div class="bar"><div class="actions">${[0,1,3].includes(tab)?`<select aria-label="Jaar" id="yr">${opts([...new Set([year,today().slice(0,4),...all.map(r=>r.date.slice(0,4))])].sort(),year)}</select><select id="mo" aria-label="Maand"><option value="">Heel het jaar</option>${opts(months,month)}</select>`:'Alle periodes'}</div><button id="csv">Exporteer CSV ↓</button></div>
- ${tab===0?`<div class="stats">${[['Omzet',cash(sales)],['Kosten',cash(out)],['Marge',cash(sales-out)],['Gewerkt',+hours.toFixed(2)+' u'],['Afgewerkt',done.length]].map(([k,v])=>`<article>${k}<strong>${v}</strong></article>`).join('')}</div>
- <p class="muted">Omzet afgewerkte opdrachten min producten, directe kosten en uitgaven. Vóór belastingen en eigen loon. · Per uur ${hours?cash((sales-out)/hours):'—'}</p>
- <div class="split"><article class="chartbox"><h3>Jaarverloop · ${year}</h3><p style="color:#dab879">● Omzet　<span class="pos">● Kosten</span></p><div class="plot">${bars.map((a,i)=>`<div title="${a.map(cash).join(' / ')}">${a.map(v=>`<i style="height:${100*v/max}%"></i>`).join('')}<span>${'jan feb mrt apr mei jun jul aug sep okt nov dec'.split(' ')[i]}</span></div>`).join('')}</div></article>
- <article><h3>Omzet per behandeling</h3>${services.map(([k,v])=>`<div class="bar compact">${esc(k)}<b>${cash(v)}</b></div><div class="track"><div style="width:${100*v/(sales||1)}%"></div></div>`).join('')||'<p>Nog geen afgewerkte opdrachten.</p>'}</article></div>`:''}
- ${tab===5?`<article><h3>Contacten importeren</h3><p>Exporteer leads als CSV met kolomkoppen name, email en phone of de Nederlandse varianten. Controleer het aantal voor import. Dubbele e-mails en telefoonnummers worden overgeslagen.</p><select id="src">${opts(['Facebook','Instagram','Google','Andere'])}</select><br><input type="file" id="file" accept=".csv,text/csv"><p><a href="https://business.facebook.com/" target="_blank" rel="noopener">Meta Business Suite ↗</a>　<a href="https://ads.google.com/" target="_blank" rel="noopener">Google Ads ↗</a></p>Handmatige import. Open een opdracht om ze in Google Agenda te zetten.</article>`:`<article><div class="bar"><h3>${['Recente opdrachten','Alle opdrachten','Klanten en historiek','Losse uitgaven','Open aanvragen'][tab]}</h3><input id="q" placeholder="Zoek klant, wagen, dienst…" type="search"></div><div class="scroll" id="listbiz"></div></article>`}<dialog id="modal"></dialog>`
- p.querySelectorAll('.tabs button').forEach((b,i)=>b.onclick=()=>{tab=i;draw()})
- if($('yr')){$('yr').onchange=e=>{year=e.target.value;draw()};$('mo').onchange=e=>{month=e.target.value;draw()}}
- $('add').onclick=()=>edit({});$('expense').onclick=()=>edit({status:states[3]})
- let visible=all
- $('csv').onclick=()=>{
- const keys=['date','name','car','service','status','price','cost','extra','hours','phone','email','source','notes']
- const csv=[keys,...visible.map(r=>keys.map(k=>r[k]??''))].map(a=>a.map(v=>'"'+String(v).replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n')
- const a=document.createElement('a');a.download='Foamore-'+today()+'.csv';a.href=URL.createObjectURL(new Blob(['\ufeff'+csv]));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ const all=[...rows,...inbox.filter(x=>!by(x.id))].sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||'')))
+ const inPeriod=r=>r.date.startsWith(year+(month?'-'+month:''))
+ const work=all.filter(r=>states.includes(r.status)&&r.status!=='Uitgave').map(totals)
+ const accounts=all.filter(r=>['Afgewerkt','Inkomst','Uitgave'].includes(r.status)).map(totals)
+ const period=accounts.filter(inPeriod),done=period.filter(r=>r.status==='Afgewerkt'),pending=work.filter(r=>r.status==='Aanvraag')
+ const calc=a=>{const sales=sum(a,r=>r.price),out=sum(a,cost),hours=round(sum(a,r=>r.hours)),net=sales-out;return {sales,out,hours,net,rate:hours?cash(net/hours):'—',pct:sales?(100*net/sales).toFixed(1)+'%':'—'}}
+ const {sales,out,hours,net,rate,pct}=calc(period)
+ const bars=months.map((m,i)=>calc(accounts.filter(r=>r.date.startsWith(year+'-'+String(i+1).padStart(2,'0'))))),max=Math.max(1,...bars.map(r=>Math.max(r.sales,r.out)))
+ const services=group(done,r=>r.service).map(([k,a])=>[k,calc(a),a.length]).sort((a,b)=>b[1].sales-a[1].sales)
+ const stats='<div class="stats">'+[['Inkomsten',cash(sales)],['Onkosten',cash(out)],['Resultaat',cash(net)],['Gewerkte uren',hours+' u'],['Afgewerkt',done.length]].map(([k,v])=>'<article>'+k+'<strong>'+v+'</strong></article>').join('')+'</div>'
+ const charts=`<div class="split"><article class="chartbox"><div class="bar"><h3>Jaarverloop · ${year}</h3><span style="color:#dab879">● Inkomsten　<span class="pos">● Kosten</span></span></div><div class="plot">${bars.map((a,i)=>`<div title="${cash(a.sales)} / ${cash(a.out)}">${[a.sales,a.out].map(v=>`<i style="height:${100*v/max}%"></i>`).join('')}<span>${months[i]}</span></div>`).join('')}</div></article>
+ <article><h3>Omzet per behandeling</h3>${services.map(([k,a])=>`<div class="bar compact">${esc(k)}<b>${cash(a.sales)}</b></div><div class="track"><div style="width:${100*a.sales/(sales||1)}%"></div></div>`).join('')||'<p>Nog geen afgewerkte opdrachten.</p>'}</article></div>`
+ const tools=['Boeking','Boeking','Klant','Uitgave','Aanvraag','','Inkomst','Boeking','Uren','Materiaal','Campagne','Boeking']
+ const dated=![2,4,5,9,10].includes(tab)
+ p.innerHTML=`<div class="rail"><small>FOAMORÉ　/　HQ</small>${order.map(i=>`<button data-tab="${i}" class="${i===tab?'chosen':''}"><span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="${icon[i]}"/></svg></span>${tabs[i]}${i===4?' · '+pending.length:''}</button>`).join('')}<img src="/img/hero/cayenne-studio-m-optimized.webp" alt=""></div>
+ <div class="desk"><div class="bar"><h1>${tabs[tab]}</h1><div class="actions">${dated?`<select aria-label="Jaar" id="yr">${opts([...new Set([year,today().slice(0,4),...all.map(r=>r.date.slice(0,4))])].sort(),year)}</select><select id="mo" aria-label="Maand"><option value="">Heel het jaar</option>${months.map((m,i)=>{const v=String(i+1).padStart(2,'0');return '<option value="'+v+'" '+(month===v?'selected':'')+'>'+m+'</option>'}).join('')}</select>`:''}
+ ${tab===0?'<button id="expense">+ Uitgave</button>':''}${tools[tab]?'<button class="gold" id="add">+ '+tools[tab]+'</button>':''}</div></div>
+ ${[0,7,11].includes(tab)?stats+`<p class="muted">Marge ${pct}　·　${rate} per uur　·　Vóór eigen loon en belastingen. Alleen afgewerkte boekingen en losse inkomsten en kosten.</p>`+charts:''}
+ <article><div class="bar"><h3>${['Recente opdrachten','Planning & historiek','Klantenbestand','Losse uitgaven','Open aanvragen','Leads importeren','Omzet & overige inkomsten','Per behandeling','Uren per werkdag','Producten','Campagnes','Maandrapporten · '+year][tab]}</h3><div class="actions" id="buttons"></div></div><div id="listbiz"></div></article><div id="morebiz"></div><dialog id="modal"></dialog></div>`
+ p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;draw();scrollTo(0,0)})
+ if(dated){$('yr').onchange=e=>{year=e.target.value;draw()};$('mo').onchange=e=>{month=e.target.value;draw()}}
+ if($('expense'))$('expense').onclick=()=>edit({status:'Uitgave'})
+ if($('add'))$('add').onclick=()=>openRow({status:tools[tab]==='Boeking'?'Gepland':tools[tab]})
+ function openRow(r){types.includes(r.status)?special(r):edit(r)}
+ const root=$('listbiz'),more=$('morebiz'),btn=(l,fn)=>{const b=document.createElement('button');b.textContent=l;b.onclick=fn;$('buttons').append(b)}
+ function wire(){p.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>openRow(all.find(r=>r.id===b.dataset.key)))}
+ if(tab===5){
+ root.innerHTML='<p>Kies een CSV met naam, telefoon of e-mail. Nieuwe contacten worden aanvragen, zonder marketingtoestemming.</p><select id="src">'+opts(['Facebook','Instagram','Google','Andere'])+'</select><br><input type="file" id="file" accept=".csv,text/csv"><p><a href="https://business.facebook.com/" target="_blank" rel="noopener">Meta Business Suite ↗</a>　<a href="https://ads.google.com/" target="_blank" rel="noopener">Google Ads ↗</a></p>Handmatige import. Open een boeking voor Google Agenda.'
+ $('file').onchange=async e=>{const f=e.target.files[0];if(f)importFile(await f.text(),all)};return}
+ if(tab===9){
+ btn('+ Aanvulling',()=>special({status:'Aanvulling'}));btn('Verbruik boeken',()=>special({status:'Verbruik'}))
+ more.innerHTML='<article><h3>Voorraadbewegingen</h3>'+table(['Product','Datum','Beweging','Aantal','Opdracht','Waarde'],all.filter(r=>['Aanvulling','Verbruik'].includes(r.status)).map(r=>[rowlink(r,by(r.material)?.name),esc(r.date),r.status,r.qty,esc(by(r.job)?.name),cash(r.qty*r.unitPrice)]))+'<p>Voorraadwaarde op basis van de huidige eenheidsprijs. Verbruik telt aan het tarief bij registratie zodra de opdracht afgewerkt is. Boek aankopen niet ook als losse onkosten.</p></article>'
  }
- if(tab===5){$('file').onchange=async e=>{const f=e.target.files[0];if(f)importFile(await f.text(),all)};return}
+ if(tab===10){
+ btn('Ontvangers CSV · '+audience().length,()=>csv('Nieuwsbrief',[['EMAIL'],...audience().map(e=>[e])]))
+ more.innerHTML='<article><h3>Nieuwsbrief · '+audience().length+' adressen</h3><p>'+(mailReady?'Brevo ingesteld · tot 35 adressen per directe campagne.':'Verzending niet gekoppeld. Gebruik de HTML- en CSV-export voor Brevo.')+' Beheer toestemming op de klantfiche. Controleer afmeldingen bij je mailprovider voor verzending. Aanvragen zijn standaard uitgesloten.</p><a href="https://app.brevo.com/" target="_blank" rel="noopener">Brevo openen ↗</a></article>'
+ }
+ if(tab===8)more.innerHTML='<article><h3>Uren op afgewerkte boekingen · '+hours+' u</h3>'+table(['Klant','Dienst','Basisuren','Extra geregistreerd','Totaal'],done.map(r=>[rowlink(r),esc(r.service),by(r.id).hours,round(r.hours-by(r.id).hours),r.hours]))+'<p>Het dashboard telt uren in de maand van de afgewerkte boeking. Vul dezelfde uren maar één keer in.</p></article>'
+ if(tab===11||tab===7){
+ btn('Afdrukken / PDF',()=>window.print())
+ more.innerHTML='<article><h3>Kostenverdeling · geselecteerde periode</h3>'+table(['Soort','Bedrag'],[['Producten en verbruik',cash(sum(done,r=>r.cost))],['Andere opdrachtkosten',cash(sum(done,r=>r.extra))],['Losse onkosten',cash(sum(period.filter(r=>r.status==='Uitgave'),cost))],['Resultaat',tone(net)]])+'</article>'
+ }
+ const search=document.createElement('input');search.type='search';search.placeholder='Zoeken…';if(![7,11].includes(tab))$('buttons').prepend(search)
+ btn('CSV ↓',()=>csv(tabs[tab],Array.from(root.querySelectorAll('tr'),tr=>Array.from(tr.cells,c=>c.innerText))))
  function list(){
- const q=$('q').value.toLowerCase(),exp=tab===3
- visible=(tab===4?pending:tab===2?all:period).filter(r=>(r.status===states[3])===exp&&Object.values(r).join(' ').toLowerCase().includes(q))
- const link=r=>`<button class="link" data-n="${all.indexOf(r)}">${esc(r.name)}</button>`
- const headers=tab===2?['Klant','Telefoon','E-mail','Historiek','Omzet']:exp?['Omschrijving','Datum','Categorie','Kost']:['Klant','Datum','Wagen','Dienst','Status','Uren','Prijs','Product','Extra','Marge','Per uur']
- const body=tab===2?group(visible,r=>(r.email||r.phone||r.name).toLowerCase()).map(([,a])=>[link(a[0]),esc(a[0].phone),esc(a[0].email),a.map(r=>`<button data-n="${all.indexOf(r)}">${esc(r.date+' '+r.service)}</button>`).join(' '),cash(sum(a.filter(r=>r.status===states[2]),r=>r.price))]):visible.slice(0,tab===0?8:Infinity).map(r=>exp?[link(r),esc(r.date),esc(r.service),cash(cost(r))]:[link(r),esc(r.date),esc(r.car),esc(r.service),esc(r.status),r.hours,cash(r.price),cash(r.cost),cash(r.extra),`<b class="${margin(r)<0?'neg':'pos'}">${cash(margin(r))}</b>`,r.hours?cash(margin(r)/r.hours):'—'])
- $('listbiz').innerHTML=body.length?'<table><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+body.map(a=>'<tr>'+a.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table>':'<p>Geen gegevens voor deze selectie.</p>'
- $('listbiz').querySelectorAll('button').forEach(b=>b.onclick=()=>edit(all[b.dataset.n]))
+ const q=search.value.toLowerCase(),filter=a=>a.filter(r=>[...Object.values(r),by(r.job)?.name].join(' ').toLowerCase().includes(q))
+ const jobRows=tab===4?pending:work.filter(inPeriod)
+ const report=a=>[cash(a.sales),cash(a.out),tone(a.net),a.hours,a.rate,a.pct]
+ switch(tab){
+ case 2:{
+ const groups=group([...kind('Klant'),...work],r=>email(r)||r.phone||r.name.toLowerCase())
+ root.innerHTML=table(['Klant','Telefoon','E-mail','Boekingen','Omzet','Nieuwsbrief'],groups.filter(([,a])=>filter(a).length).map(([,a])=>{let r=a[0];return [rowlink(r),esc(r.phone),esc(r.email),a.filter(j=>j.status!=='Klant').map(j=>rowlink(j,j.date+' '+j.service)).join('<br>'),cash(sum(a.filter(j=>j.status==='Afgewerkt'),j=>j.price)),audience().includes(email(r))?'Ja':'Nee']}));break}
+ case 3:root.innerHTML=table(['Uitgave','Datum','Categorie','Kost'],filter(period.filter(r=>r.status==='Uitgave')).map(r=>[rowlink(r),esc(r.date),esc(r.service),cash(cost(r))]));break
+ case 6:root.innerHTML=table(['Klant / bron','Datum','Dienst','Bedrag'],filter(period.filter(r=>r.status!=='Uitgave')).map(r=>[rowlink(r),esc(r.date),esc(r.service),cash(r.price)]));break
+ case 7:case 11:root.innerHTML=table([tab===7?'Dienst':'Maand','Inkomsten','Kosten','Resultaat','Uren','Per uur','Marge'],tab===7?services.map(([k,a,n])=>[esc(k)+' × '+n,...report(a)]):[...bars.map((a,i)=>[months[i],...report(a)]),['Jaar',...report(calc(accounts.filter(r=>r.date.startsWith(year))))]]);break
+ case 8:{const a=filter(all.filter(r=>r.status==='Uren'&&inPeriod(r)));root.innerHTML=table(['Medewerker','Datum','Opdracht','Start','Stop','Pauze (min)','Uren'],a.map(r=>[rowlink(r),esc(r.date),esc(by(r.job)?.name),esc(r.start),esc(r.stop),r.pause,r.hours]))+'<p>Geregistreerd via tijdregels · '+round(sum(a,r=>r.hours))+' u</p>';break}
+ case 9:root.innerHTML=table(['Product','Beschikbaar','Minimum','Prijs per eenheid','Waarde','Status'],filter(kind('Materiaal')).map(r=>[rowlink(r),round(qty(r))+' '+esc(r.unit),r.min,cash(r.unitPrice),cash(qty(r)*r.unitPrice),qty(r)<=r.min?'<b class="neg">Bestellen</b>':'<b class="pos">Op peil</b>']));break
+ case 10:root.innerHTML=table(['Onderwerp','Streefdatum','Doelgroep','Status'],filter(kind('Campagne')).map(r=>[rowlink(r),esc(r.date),audience().length+' contacten',mailLog[r.id]==='accepted'?'Aanvaard door Brevo':mailLog[r.id]?'Controleer Brevo':'Concept']));break
+ default:root.innerHTML=table(['Klant','Datum','Wagen','Dienst','Status','Uren','Prijs','Product','Extra','Marge','Per uur'],filter(jobRows).slice(0,tab===0?6:Infinity).map(r=>[rowlink(r),esc(r.date+' '+(r.time||'')),esc(r.car),esc(r.service),esc(r.status),r.hours,cash(r.price),cash(r.cost),cash(r.extra),tone(margin(r)),r.hours?cash(margin(r)/r.hours):'—']))
  }
- $('q').oninput=list;list()
+ wire()
+ }
+ search.oninput=list;list()
+}
+function special(r){
+ const k=r.status,d=$('modal'),num=['price','qty','min','unitPrice','pause']
+ const input=(key,label,type='text',v='',req=true)=>`<label>${label}<input name="${key}" type="${num.includes(key)?'number':type}" ${num.includes(key)?'step="0.001" min="0"':''} value="${esc(r[key]??v)}" ${req?'required':''}></label>`
+ const select=(key,label,items)=>'<label>'+label+'<select required name="'+key+'"><option value="">Maak een keuze</option>'+items.map(a=>'<option value="'+esc(a.id)+'" '+(r[key]===a.id?'selected':'')+'>'+esc(a.name+(a.service?' · '+a.service+' · '+a.date:''))+'</option>').join('')+'</select></label>'
+ let fields=input('date',k==='Campagne'?'Streefdatum':'Datum','date',today())
+ if(k==='Klant')fields+=input('name','Naam')+input('phone','Telefoon','tel','',false)+input('email','E-mail','email','',false)+input('car','Wagen','text','',false)+'<label>Toestemming nieuwsbrief<select name="optin">'+opts(['Nee','Ja'],r.optin)+'</select></label>'
+ if(k==='Inkomst')fields+=input('name','Bron')+input('service','Omschrijving')+input('price','Bedrag (€)')
+ if(k==='Materiaal')fields+=input('name','Product')+input('unit','Eenheid','text','ml')+input('qty','Beginvoorraad','number',0)+input('min','Bestelgrens','number',0)+input('unitPrice','Prijs per eenheid (€)')
+ if(['Uren','Verbruik'].includes(k))fields+=select('job','Boeking',jobs())
+ if(k==='Uren')fields+=input('name','Medewerker','text','Joeri')+input('start','Begin','time','09:00')+input('stop','Einde','time','10:00')+input('pause','Pauze in minuten','number',0)
+ if(['Verbruik','Aanvulling'].includes(k))fields+=select('material','Materiaal',kind('Materiaal'))+input('qty','Aantal eenheden')
+ if(k==='Campagne')fields+=input('name','Onderwerp','text','Een frisse start voor je wagen')+input('photo','Foto (https)','url','https://foamoredetailing.be/img/hero/cayenne-studio-m-optimized.webp',false)+input('url','Afspraaklink','url','https://foamoredetailing.be/') 
+ d.innerHTML='<form><div class="bar"><h3>'+k+'</h3><button type="button" id="cancelbiz">Sluiten</button></div><div class="fields">'+fields+'</div><label>'+(k==='Campagne'?'E-mailtekst':'Notities')+'<textarea rows="4" name="notes">'+esc(r.notes??(k==='Campagne'?'Zin om je wagen weer te laten blinken? Ontdek onze behandelingen en plan je volgende bezoek.':''))+'</textarea></label><div class="actions"><button class="gold">Bewaren</button>'+(r.id?'<button type="button" id="removebiz">Verwijder</button>':'')+'</div><div id="previewbiz"></div></form>'
+ d.showModal();$('cancelbiz').onclick=()=>d.close()
+ if(mailLog[r.id]){d.querySelectorAll('input,textarea,.gold,#removebiz').forEach(b=>b.disabled=true)}
+ const f=d.querySelector('form'),get=()=>({...r,...Object.fromEntries(new FormData(f))}),rest=rows.filter(a=>a.id!==r.id)
+ if(r.id)$('removebiz').onclick=()=>{if(confirm('Verwijderen?'))save(rest)}
+ function action(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;f.querySelector('.actions').append(b)}
+ if(k==='Klant'&&r.id)action('+ Boeking',()=>{d.close();edit({name:r.name,email:r.email,phone:r.phone,car:r.car,status:'Gepland'})})
+ if(k==='Campagne'){
+ function html(){const a=get();if(!a.url.startsWith('https://')||a.photo&&!a.photo.startsWith('https://'))return ''
+ return `<div style="background:#171715;color:white;text-align:center;padding:26px;font:16px/1.6 Arial;max-width:560px;margin:20px auto"><div style="color:#dfbf84;letter-spacing:4px">FOAMORÉ DETAILING</div><h2>${esc(a.name)}</h2>${a.photo?'<img width="100%" alt="Foamoré" src="'+esc(a.photo)+'">':''}<p style="color:#eee">${esc(a.notes).replaceAll('\n','<br>')}</p><a style="display:inline-block;background:#dfbf84;color:#111;padding:12px 20px" href="${esc(a.url)}">Plan je afspraak</a><p style="font-size:12px;color:#ccc">Foamoré Detailing · Nerenweg 41, 9270 Laarne<br><a style="color:#dfbf84" href="{{ unsubscribe }}">Uitschrijven</a></p></div>`}
+ if(r.id&&mailReady&&!mailLog[r.id])action('Nu verzenden',async()=>{
+ const a=get(),count=audience().length
+ if(!count||count>35)return alert('Kies voor 1 tot 35 adressen. Gebruik voor grotere lijsten de Brevo-export.')
+ if(!html()||['name','notes','url','photo','date'].some(k=>a[k]!==r[k]))return alert('Bewaar eerst je wijzigingen en open het concept opnieuw.')
+ if(!confirm('Campagne nu via Brevo verzenden naar '+count+' adressen?'))return
+ try{await call('campaign',JSON.stringify({id:r.id,rev,count,html:html()}));mailLog[r.id]='accepted';draw();note('Campagne aanvaard door Brevo')}catch{alert('Controleer de verzendstatus bij Brevo en herlaad het CRM voordat je opnieuw probeert.')}
+ })
+ action('Voorbeeld',()=>{$('previewbiz').innerHTML=html()||'Gebruik https-links.'})
+ action('HTML voor Brevo',()=>{if(html())download('Foamore.html','text/html','<!doctype html><meta charset="utf-8">'+html())})
+ $('previewbiz').innerHTML=html()
+ }
+ f.onsubmit=e=>{
+ e.preventDefault();const a={price:0,hours:0,cost:0,extra:0,...get(),id:r.id||crypto.randomUUID()}
+ for(const key of num)if(key in a)a[key]=Number(a[key])
+ if(k==='Klant'&&a.optin==='Ja'&&!a.email)return alert('Vul een e-mailadres in.')
+ if(k==='Klant'&&email(a)&&rest.some(b=>b.status==='Klant'&&email(a)===email(b)))return alert('Er bestaat al een fiche voor dit adres.')
+ if(k==='Uren'){
+ const mins=s=>Number(s.slice(0,2))*60+Number(s.slice(3)),v=mins(a.stop)-mins(a.start)-a.pause
+ if(v<=0)return alert('Controleer de begin- en eindtijd en pauze.')
+ a.hours=round(v/60)
+ }
+ if(a.material){if(!a.qty)return alert('Geef een hoeveelheid groter dan nul op.');const m=by(a.material);a.name=m.name;a.unitPrice=r.material===a.material?r.unitPrice:m.unitPrice}
+ if(!a.name.trim())return alert('Vul de naam in.')
+ save([...rest,a])
+ }
 }
 function edit(r){
  const x=r.status===states[3],d=$('modal'),field=(k,l,t='text')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(r[k]??(t==='date'?today():t==='number'?0:''))}" ${['date','name','service'].includes(k)?'required':''} ${t==='number'?'min="0" step="0.01" required':''}></label>`
- d.innerHTML=`<form><div class="bar"><h3>${x?'Uitgave':'Opdracht'}</h3><button type="button" id="closebiz">Sluiten</button></div><div class="fields">${field('name',x?'Omschrijving':'Klant')+field('date','Datum','date')+field('service',x?'Categorie':'Behandeling')}${x?'':`<label>Status<select name="status">${opts(states.filter(a=>a!==states[3]),r.status||states[1])}</select></label>${field('car','Wagen')+field('source','Herkomst')+field('phone','Telefoon','tel')+field('email','E-mail','email')+field('price','Prijs (€)','number')+field('hours','Uren (1,5 = 90 minuten)','number')+field('cost','Producten (€)','number')}`}${field('extra',x?'Bedrag (€)':'Andere kosten (€)','number')}</div><label>Notities<textarea name="notes">${esc(r.notes)}</textarea></label><div class="result"></div><div class="actions"><button class="gold">Bewaren</button>${r.id?'<button type="button" id="delbiz">Verwijder</button>':''}${x?'':'<button type="button" id="agenda">Google Agenda ↗</button><button type="button" id="repeat">Nieuwe opdracht voor klant</button>'}</div></form>`
+ d.innerHTML=`<form><div class="bar"><h3>${x?'Uitgave':'Opdracht'}</h3><button type="button" id="closebiz">Sluiten</button></div><div class="fields">${field('name',x?'Omschrijving':'Klant')+field('date','Datum','date')+field('service',x?'Categorie':'Behandeling')}${x?'':`<label>Status<select name="status">${opts(states.filter(a=>a!==states[3]),r.status||states[1])}</select></label>${field('time','Uur','time')+field('car','Wagen')+field('source','Herkomst')+field('phone','Telefoon','tel')+field('email','E-mail','email')+field('price','Prijs (€)','number')+field('hours','Basisuren zonder tijdregels','number')+field('cost','Losse producten (€)','number')}`}${field('extra',x?'Bedrag (€)':'Andere kosten (€)','number')}</div><label>Notities<textarea name="notes">${esc(r.notes)}</textarea></label><div class="result"></div><div class="actions"><button class="gold">Bewaren</button>${r.id?'<button type="button" id="delbiz">Verwijder</button>':''}${x?'':'<button type="button" id="agenda">Google Agenda ↗</button><button type="button" id="repeat">Nieuwe opdracht voor klant</button>'}</div></form>`
  d.showModal();$('closebiz').onclick=()=>d.close()
  const form=d.querySelector('form'),get=()=>{let a=Object.fromEntries(new FormData(form));for(const k of ['price','hours','cost','extra'])a[k]=Number(a[k]||0);if(x)a.status=states[3];return a}
- form.oninput=()=>{const a=get();d.querySelector('.result').textContent=x?cash(a.extra):'Marge '+cash(margin(a))+'   ·   Per uur '+(a.hours?cash(margin(a)/a.hours):'—')}
+ form.oninput=()=>{const a=totals({...get(),id:r.id||"new"});d.querySelector('.result').textContent=x?cash(a.extra):'Marge '+cash(margin(a))+'   ·   Per uur '+(a.hours?cash(margin(a)/a.hours):'—')}
  form.oninput()
  const rest=rows.filter(a=>a.id!==r.id)
  form.onsubmit=e=>{e.preventDefault();const a=get();if(!a.name.trim()||!a.service.trim())return alert('Vul beide tekstvelden in.');save([...rest,{...a,id:r.id||crypto.randomUUID()}])}
  if(r.id)$('delbiz').onclick=()=>{if(confirm('Verwijderen? Een oorspronkelijke webaanvraag verschijnt opnieuw.'))save(rest)}
  if(!x){
+ const contact=kind('Klant').find(a=>email(r)&&email(r)===email(a)||r.phone&&r.phone===a.phone)
+ const b=document.createElement('button');b.type='button';b.textContent='Klantfiche';b.onclick=()=>{const {name,email,phone,car}=get();d.close();special(contact||{status:'Klant',name,email,phone,car})};form.querySelector('.actions').append(b)
+ if(r.id&&jobs().some(a=>a.id===r.id))for(const k of ['Uren','Verbruik']){const c=document.createElement('button');c.type='button';c.textContent='+ '+k;c.onclick=()=>{d.close();special({status:k,job:r.id,date:r.date})};form.querySelector('.actions').append(c)}
  $('repeat').onclick=()=>{const {name,phone,email,car,source}=get();d.close();edit({name,phone,email,car,source})}
  $('agenda').onclick=()=>{const a=get(),b=new Date(a.date+'T00:00:00Z');b.setUTCDate(b.getUTCDate()+1);window.open('https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:[a.service,a.car,a.name].join(' · '),dates:(a.date+'/'+b.toISOString().slice(0,10)).replaceAll('-','')}),'_blank','noopener')}
  }
