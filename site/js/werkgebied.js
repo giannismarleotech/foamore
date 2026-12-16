@@ -1,0 +1,5 @@
+(() => {
+const search=document.querySelector('#gemeente-filter');
+if(search){const items=[...document.querySelectorAll('[data-municipality]')],result=document.querySelector('#gemeente-resultaat');const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();search.addEventListener('input',()=>{let count=0;const q=norm(search.value.trim());items.forEach(el=>{el.hidden=!norm(el.dataset.municipality).includes(q);if(!el.hidden)count++;});result.textContent=count?count+' gemeenten gevonden':'Geen gemeente gevonden. Zoek op de huidige gemeentenaam na een fusie.';});}
+document.querySelectorAll('[data-quote-town]').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;const d=new FormData(form);const text='Hallo Foamoré, ik woon in '+d.get('gemeente')+' ('+form.dataset.quoteProvince+'). Mijn wagen: '+d.get('wagen')+'. Ik wil graag '+d.get('behandeling')+' bespreken. Voorkeur: '+d.get('locatie')+'. Wat zijn de mogelijkheden en de prijs?';location.href='https://wa.me/32468599697?text='+encodeURIComponent(text);}));
+})();
