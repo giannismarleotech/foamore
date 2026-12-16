@@ -69,6 +69,39 @@ function draw(){
  ${tab===0?'<button id="expense">+ Uitgave</button>':''}${tools[tab]?'<button class="gold" id="add">+ '+tools[tab]+'</button>':''}</div></div>
  ${[0,7,11].includes(tab)?stats+`<p class="muted">Marge ${pct}　·　${rate} per uur　·　Vóór eigen loon en belastingen. Alleen afgewerkte boekingen en losse inkomsten en kosten.</p>`+charts:''}
  <article><div class="bar"><h3>${['Recente opdrachten','Planning & historiek','Klantenbestand','Losse uitgaven','Open aanvragen','Leads importeren','Omzet & overige inkomsten','Per behandeling','Uren per werkdag','Producten','Campagnes','Maandrapporten · '+year][tab]}</h3><div class="actions" id="buttons"></div></div><div id="listbiz"></div></article><div id="morebiz"></div><dialog id="modal"></dialog></div>`
+ if(tab===0){
+ const desk=p.querySelector('.desk')
+ desk.classList.add('board')
+ const glyph=i=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="${icon[i]}"/></svg>`
+ const palette=['#e9bd73','#75a1ff','#bb94ed','#91ced7','#8990ac']
+ const green='#58cb8b',red='#f27770',gold=palette[0]
+ const point=(k,v,c)=>`<div class="metric"><span>${c?'<i style="background:'+c+'"></i>':''}${esc(k)}</span><b>${esc(v)}</b></div>`
+ const ring=(label,value,segments)=>{
+ let at=0
+ const stops=segments.filter(([v])=>v>0).map(([v,c])=>{const start=at;at+=v;return c+' '+start+'% '+at+'%'})
+ return `<div class="wheel" style="background:${stops.length?'conic-gradient('+stops.join(',')+')':'#36383e'}"><div><span>${label}</span><b>${value}</b></div></div>`
+ }
+ const header=(i,k)=>'<h3>'+glyph(i)+k+'</h3>'
+ const revenue=calc(done).sales
+ const slices=services.slice(0,services.length>5?4:5).map(([k,a])=>[k,a.sales])
+ if(services.length>5)slices.push(['Overige',sum(services.slice(4),s=>s[1].sales)])
+ const pctOf=n=>revenue?n*100/revenue:0
+ const expenses=period.filter(r=>r.status==='Uitgave')
+ const floor=Math.min(0,...bars.map(a=>a.net)),y=v=>Math.round(148-136*(v-floor)/(max-floor)),zero=y(0)
+ const chart=`<svg class="annual" viewBox="0 0 600 178" role="img" aria-label="Maandelijks verloop van inkomsten, kosten en resultaat">${[0,.5,1].map(n=>{const v=floor+n*(max-floor);return '<path d="M56 '+y(v)+'H600" stroke="#36383c"/><text x="52" text-anchor="end" y="'+(y(v)+4)+'">'+Math.round(v).toLocaleString('nl-BE')+'</text>'}).join('')}${bars.map((a,i)=>`<g><title>${months[i]} · ${cash(a.sales)} inkomsten · ${cash(a.out)} kosten · ${cash(a.net)} resultaat</title>${[a.sales,a.out].map((v,j)=>`<rect x="${64+i*45+j*15}" y="${y(v)}" width="13" height="${zero-y(v)}" rx="2" fill="${j?red:green}"/>`).join('')}<text x="${78+i*45}" y="168" text-anchor="middle">${months[i]}</text></g>`).join('')}<path d="M56 ${zero}H600" stroke="#888"/><polyline points="${bars.map((a,i)=>[78+i*45,y(a.net)].join(',')).join(' ')}" fill="none" stroke="${gold}" stroke-width="2.5"/>${bars.map((a,i)=>`<circle cx="${78+i*45}" cy="${y(a.net)}" r="4" fill="${gold}"/>`).join('')}</svg>`
+ const kpis=[['Inkomsten',cash(sales),green,6],['Onkosten',cash(out),red,3],['Resultaat',cash(net),gold,7],['Gewerkte uren',hours+' u','#79bbff',8],['Boekingen',work.filter(a=>inPeriod(a)&&['Gepland','Afgewerkt'].includes(a.status)).length,'#c29bfb',1]]
+ desk.innerHTML=`<div class="bar"><h1>Business Dashboard · ${year}</h1><div class="actions">${desk.querySelector('.actions').innerHTML}</div></div>
+ <div class="stats">${kpis.map(([k,v,c,i])=>`<button data-tab="${i}" style="--ink:${c}">${glyph(i)}<span>${k}<strong>${v}</strong></span></button>`).join('')}</div>
+ <div class="panels">
+ <article class="latest"><div class="bar">${header(1,'Boekingen')}<button class="gold" id="quickbook">+ Boeking</button></div><div id="listbiz"></div><div id="buttons"></div></article>
+ <article class="profit">${header(7,'Winstanalyse')}<div class="radial">${ring('Marge',pct.replace('.',','),sales?[[Math.max(0,net)/sales*100,gold],[Math.min(1,out/sales)*100,net<0?red:green]]:[])}<div>${point('Inkomsten',cash(sales),green)+point('Onkosten',cash(out),red)+point('Resultaat',cash(net),gold)}</div></div></article>
+ <article class="expenses"><div class="bar">${header(3,'Onkosten')}<button class="gold" id="quickcost">+ Uitgave</button></div>${table(['Omschrijving','Datum','Bedrag'],expenses.slice(0,5).map(r=>[rowlink(r),esc(r.date),cash(cost(r))]))}</article>
+ <article class="returns">${header(8,'Uren & rendement')}${point('Gewerkte uren',hours+' u')+point('Omzet per uur',hours?cash(revenue/hours):'—')+point('Resultaat per uur',rate)+point('Materiaal per opdracht',done.length?cash(sum(done,r=>r.cost)/done.length):'—')}</article>
+ <article class="mix">${header(11,'Omzet per pakket')}<div class="radial">${ring('Behandelingen',cash(revenue),slices.map(([,v],i)=>[pctOf(v),palette[i]]))}<div>${slices.map(([k,v],i)=>point(k,Math.round(pctOf(v))+'%',palette[i])).join('')||'Geen omzet'}</div></div></article>
+ <article class="evolution">${header(7,'Maandresultaten · '+year)}${chart}<div class="legend"> <span>● Inkomsten</span> <span>● Kosten</span> <span>━ Resultaat</span></div></article>
+ <article class="ranking">${header(6,'Topdiensten op omzet')}${services.slice(0,5).map(([k,a],i)=>point((i+1)+'. '+k,cash(a.sales))).join('')||'<p>Nog geen afgewerkte boekingen.</p>'}</article>
+ </div><p class="muted">Resultaat vóór eigen loon en belastingen. Alleen afgewerkte boekingen en losse inkomsten en kosten tellen mee. De maandgrafiek toont het volledige jaar.</p><div id="morebiz"></div><dialog id="modal"></dialog>`
+ }
  const dock=document.createElement('div')
  dock.className='dock'
  dock.setAttribute('role','navigation')
@@ -92,7 +125,7 @@ function draw(){
  const title=p.querySelector('h1')
  if($('add'))title.after($('add'))
 
- if($('add'))title.parentNode.classList.add('topline')
+ if(tab!==0&&$('add'))title.parentNode.classList.add('topline')
  function cards(){
  for(const table of p.querySelectorAll('table:not(.ready)')){
  table.classList.add('ready')
@@ -116,6 +149,7 @@ function draw(){
  if(dated){$('yr').onchange=e=>{year=e.target.value;draw()};$('mo').onchange=e=>{month=e.target.value;draw()}}
  if($('expense'))$('expense').onclick=()=>edit({status:'Uitgave'})
  if($('add'))$('add').onclick=()=>openRow({status:tools[tab]==='Boeking'?'Gepland':tools[tab]})
+ if(tab===0){$("quickbook").onclick=$("add").onclick;$("quickcost").onclick=$("expense").onclick}
  function openRow(r){types.includes(r.status)?special(r):edit(r)}
  const root=$('listbiz'),more=$('morebiz'),btn=(l,fn)=>{const b=document.createElement('button');b.textContent=l;b.onclick=fn;$('buttons').append(b)}
  function wire(){p.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>openRow(all.find(r=>r.id===b.dataset.key)))}
@@ -135,13 +169,14 @@ function draw(){
  btn('Afdrukken / PDF',()=>window.print())
  more.innerHTML='<article><h3>Kostenverdeling · geselecteerde periode</h3>'+table(['Soort','Bedrag'],[['Producten en verbruik',cash(sum(done,r=>r.cost))],['Andere opdrachtkosten',cash(sum(done,r=>r.extra))],['Losse onkosten',cash(sum(period.filter(r=>r.status==='Uitgave'),cost))],['Resultaat',tone(net)]])+'</article>'
  }
- const search=document.createElement('input');search.type='search';search.setAttribute('aria-label','Zoek in dit overzicht');search.placeholder='Zoeken…';if(![7,11].includes(tab))$('buttons').prepend(search)
- btn('CSV ↓',()=>csv(tabs[tab],Array.from(root.querySelectorAll('tr'),tr=>Array.from(tr.cells).filter(c=>!c.classList.contains('expand')).map(c=>c.textContent))))
+ const search=document.createElement('input');search.type='search';search.setAttribute('aria-label','Zoek in dit overzicht');search.placeholder='Zoeken…';if(![0,7,11].includes(tab))$('buttons').prepend(search)
+ if(tab!==0)btn('CSV ↓',()=>csv(tabs[tab],Array.from(root.querySelectorAll('tr'),tr=>Array.from(tr.cells).filter(c=>!c.classList.contains('expand')).map(c=>c.textContent))))
  function list(){
  const q=search.value.toLowerCase(),filter=a=>a.filter(r=>[...Object.values(r),by(r.job)?.name].join(' ').toLowerCase().includes(q))
  const jobRows=tab===4?pending:work.filter(inPeriod)
  const report=a=>[cash(a.sales),cash(a.out),tone(a.net),a.hours,a.rate,a.pct]
  switch(tab){
+ case 0:root.innerHTML=table(['Klant','Datum','Voertuig','Dienst','Product','Uren','Prijs','Marge'],jobRows.filter(r=>['Gepland','Afgewerkt'].includes(r.status)).slice(0,5).map(r=>[rowlink(r),esc(r.date),esc(r.car),esc(r.service)+(r.status==='Gepland'?' · gepland':''),cash(r.cost),r.hours,cash(r.price),tone(margin(r))]));break
  case 2:{
  const groups=group([...kind('Klant'),...work],r=>email(r)||r.phone||r.name.toLowerCase())
  root.innerHTML=table(['Klant','Telefoon','E-mail','Boekingen','Omzet','Nieuwsbrief'],groups.filter(([,a])=>filter(a).length).map(([,a])=>{let r=a[0];return [rowlink(r),esc(r.phone),esc(r.email),a.filter(j=>j.status!=='Klant').map(j=>rowlink(j,j.date+' '+j.service)).join('<br>'),cash(sum(a.filter(j=>j.status==='Afgewerkt'),j=>j.price)),audience().includes(email(r))?'Ja':'Nee']}));break}

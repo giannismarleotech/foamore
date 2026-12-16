@@ -88,3 +88,51 @@ main:not(.biz){margin:18px auto;padding-bottom:50px}
 .biz .dock{background:#191918}
 .biz .desk>.bar>.actions:empty{display:none}
 }
+.biz .board{background:#0d0e11;padding:15px;color:#f5f5f7;font-size:13px}
+.board .panels{display:grid;grid-template-columns:1.15fr .85fr 1.15fr;grid-template-areas:"book book profit" "cost hours mix" "chart chart rank";gap:12px}
+.latest{grid-area:book}.profit{grid-area:profit}.expenses{grid-area:cost}.returns{grid-area:hours}.mix{grid-area:mix}.ranking{grid-area:rank}.evolution{grid-area:chart}
+.biz .board h1{font:650 clamp(20px,2vw,30px) system-ui;margin:0}
+.biz .board .bar{margin:0 0 10px}
+.biz .board h3{display:flex;align-items:center;gap:8px;font-size:16px;margin:0;font-weight:600}
+.biz .board h3 svg{color:#eabc70}
+.biz .board article,.board .stats button{margin:0;background:linear-gradient(145deg,#1d1e22,#141518);border:1px solid #393a40;padding:13px;border-radius:13px;min-width:0}
+.board .stats{margin-bottom:12px;gap:10px}
+.board .stats button{display:flex;align-items:center;text-align:left;gap:10px;font-size:13px;color:#ddd}
+.board .stats button:hover{border-color:var(--ink)}
+.board .stats button svg{color:var(--ink);background:color-mix(in srgb,var(--ink) 15%,transparent);width:38px;height:40px;padding:8px;border-radius:11px;flex-shrink:0}
+.biz .board .stats strong{font:650 clamp(15px,1.42vw,25px)/1.2 system-ui;margin:4px 0 0;letter-spacing:-.4px;color:white}
+.board .metric{display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid #ffffff12;padding:9px 0;font-size:13px}
+.metric span{overflow-wrap:anywhere;min-width:0}.metric b{font-weight:550;white-space:nowrap}.metric i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.board .metric:last-child{border:none}
+.board .radial{display:flex;align-items:center;gap:5%;margin-top:15px}
+.radial>div+div{flex:1;min-width:0}
+.wheel{width:39%;max-width:175px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;flex-shrink:0;container-type:inline-size}
+.wheel>div{border-radius:50%;background:#101115;display:flex;flex-direction:column;justify-content:center;text-align:center;width:75%;height:75%;font-size:8cqw;gap:4px}
+.wheel b{font-size:16cqw}.mix .wheel b{font-size:10cqw}
+.board .annual{width:100%;margin-top:8px;max-height:185px;display:block}.annual text{font:12px system-ui;fill:#d7d7da}
+.legend{display:flex;gap:15px;justify-content:center;color:#eabe78;font-size:12px}.legend span:first-child{color:#58cb8b}.legend span+span:not(:last-child){color:#f27770}
+.board .ranking h3,.board .returns h3{margin-bottom:8px}
+@media(min-width:971px){
+.biz .board :is(td,th){font-size:12px;padding:8px 5px}
+.biz .board th{background:#28292d;color:#e2e2e3}
+.biz .board .gold{padding:7px 10px;font-size:13px}
+.biz .board td .link{font-size:12px}
+.biz .board .latest td:last-child{background:#50c18411}
+.biz .board .metric{font-size:clamp(11px,.88vw,14px)}
+}
+@media(min-width:971px) and (max-width:1330px){
+.board .stats button{padding:9px;gap:6px;font-size:12px}.board .stats button svg{padding:4px;width:24px;height:28px}
+.board .panels{grid-template-columns:1fr 1fr;grid-template-areas:"profit mix" "book book" "cost hours" "chart rank"}
+}
+@media(max-width:970px){
+.board .panels{grid-template-columns:100%;grid-template-areas:"profit" "mix" "book" "chart" "cost" "hours" "rank"}
+.biz .board{padding:13px 12px calc(88px + env(safe-area-inset-bottom))}
+.board .stats button{padding:11px 8px;gap:7px;font-size:12px}.board .stats button svg{width:28px;height:30px;padding:5px}
+.board .stats button:nth-child(3){order:-1;grid-column:span 2;border-color:#785f38;background:linear-gradient(120deg,#382c1e,#1b1b1e)}
+.biz .board .stats button:nth-child(3) strong{font-size:23px}
+.board .metric{font-size:12px}
+.biz .board .topline .actions{width:100%}
+.board .radial{gap:4%}.board .annual text{font-size:15px}
+}
+@media(max-width:365px){.board .stats button svg{display:none}.board .metric{font-size:11px}.board .legend{font-size:10px;gap:6px}}
+@media(min-width:971px){.board #add,.board #expense{display:none}}@media(max-width:970px){.board #quickbook,.board #quickcost{display:none}}
