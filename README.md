@@ -1,0 +1,1 @@
+Foamoré Detailing · Cloudflare Pages en D1\n
