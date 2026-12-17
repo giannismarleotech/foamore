@@ -7,6 +7,12 @@ let mailReady=false,mailLog={},rows=[],rev,inbox=[],tab=0,year=today().slice(0,4
 const opts=(a,v)=>a.map(x=>'<option '+(x===v?'selected':'')+'>'+esc(x)+'</option>').join('')
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{p.classList.toggle('biz',b.id==='business');$('tools').hidden=b.id==='business'}))
 $('business').onclick=async()=>{
+ if(!crmEnabled){
+ p.classList.remove('biz')
+ show('business','Business CRM').innerHTML+=notice+'<button class="gold" id="backSite">Terug naar websitebeheer</button>'
+ $('backSite').onclick=()=>$('home').click()
+ return
+ }
  show('business','').textContent='Gegevens ophalen…'
  let d
  try{d=await call('crm')}catch(error){

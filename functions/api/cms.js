@@ -36,6 +36,8 @@ if(op==='login'){
 }
 const key='sessions/'+digest(req.headers.get('cookie')?.match(/(?:^|; )__Host-studio=([^;]+)/)?.[1]||'')
 if(!(await read(key)>Date.now()))return reply({},401)
+const enabled=async()=>await store.get('crm_access')==='paid'
+if(['crm','savecrm','campaign'].includes(op)&&!(await enabled()))return reply({error:'CRM_LOCKED'},402)
 if(op==='campaign'){
  if(!env.BREVO_API_KEY||!env.BREVO_SENDER||!Number(env.BREVO_FOLDER))return reply({error:'Brevo is nog niet ingesteld.'},503)
  const {id,rev,html,count}=await req.json()
@@ -84,7 +86,7 @@ if(op==='savecrm'){
  return reply({rev:rev+1})
 }
 if(op==='logout'){await store.delete(key);return reply({},200,cookie(''))}
-if(op==='load')return reply({draft:await read('draft'),live:await read('live')})
+if(op==='load')return reply({crmEnabled:await enabled(),draft:await read('draft'),live:await read('live')})
 if(op==='photo-add'){
  const data=await req.arrayBuffer(),b=Buffer.from(data)
  if(b.length>1800000||b.toString('ascii',0,4)!=='RIFF'||b.toString('ascii',8,12)!=='WEBP')return reply({},400)
@@ -98,3 +100,4 @@ if(op==='draft'||op==='live-save'){
 }
 return reply({},400)
 }
+
