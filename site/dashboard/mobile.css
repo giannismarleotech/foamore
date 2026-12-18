@@ -136,3 +136,57 @@ main:not(.biz){margin:18px auto;padding-bottom:50px}
 }
 @media(max-width:365px){.board .stats button svg{display:none}.board .metric{font-size:11px}.board .legend{font-size:10px;gap:6px}}
 @media(min-width:971px){.board #add,.board #expense{display:none}}@media(max-width:970px){.board #quickbook,.board #quickcost{display:none}}
+
+.remember{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;margin-top:12px}
+#remember{width:20px;height:20px;min-height:20px;flex-shrink:0;margin:0}
+#login .installApp,.installApp{color:#e5c486;border:none;background:none;margin:6px auto 0;font-size:14px}
+#installHelp{background:#1b1b19;color:white;border:1px solid #554830;border-radius:20px;width:min(420px,92vw);padding:24px}
+#installHelp::backdrop{background:#000b}
+#login{margin:clamp(16px,8dvh,100px) auto}
+#login img{margin-bottom:24px}
+@media screen and (max-width:970px){
+html{scroll-padding-bottom:var(--foot)}
+header{display:grid;grid-template-columns:1fr auto auto;gap:3px;padding:8px}
+#app:has(.biz) nav{grid-column:2;grid-row:1}
+#app:not(:has(.biz)) nav{grid-column:1/-1;min-width:0}
+header .installApp{grid-column:1/-1;grid-row:2;margin:0;padding:4px;min-height:36px;border:1px solid #554830}
+header #exit{grid-column:3;grid-row:1}
+#login{padding:20px}
+.biz .bar>*{max-width:100%;min-width:0}
+.biz .stats button span,.biz .stats button strong{min-width:0;overflow-wrap:anywhere}
+.biz .wheel b{font-size:12cqw;overflow-wrap:anywhere}
+.biz .mix .wheel b{font-size:8cqw}
+.biz .metric{flex-wrap:wrap}
+.biz .metric b{white-space:normal;overflow-wrap:anywhere}
+.biz .desk>.bar>h1{flex-basis:45%}
+.biz .desk>.bar>#add{max-width:49%;overflow-wrap:anywhere}
+.biz #buttons button{flex:1 1 105px}
+.biz .actions button,.biz td,.biz label,.biz .result,.biz .compact{overflow-wrap:anywhere}
+.biz dialog input,.biz dialog select,.biz dialog textarea{font-size:16px;scroll-margin-block:72px}
+.biz dialog .bar{flex-wrap:nowrap}
+.biz .choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+.biz .choices button{min-width:0}
+.biz .choices span{flex-shrink:0}
+.biz dialog[open]{overscroll-behavior:contain}
+#studio{height:calc(100dvh - 265px);min-height:490px}
+#studio aside{min-height:220px}
+#previewbiz{overflow-wrap:anywhere}
+#previewbiz img{max-width:100%}
+}
+@media screen and (max-width:970px){
+body:has(#app:not([hidden]) .biz){overflow:hidden}
+#app:has(.biz){display:flex;flex-direction:column;height:calc(100dvh - env(safe-area-inset-top))}
+#panel.biz{display:flex;flex-direction:column;flex:1;min-height:0;width:100%}
+.biz .desk,.biz .desk.board{width:100%;margin:0 auto;overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;padding-bottom:22px}
+.biz .dock{position:static;flex:none;width:100%;padding-inline:0}
+.biz .desk:has(dialog[open]){overflow:hidden}
+.biz dialog[open]{max-height:calc(97dvh - env(safe-area-inset-top))}
+#app:not(:has(.biz)) nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
+#app:not(:has(.biz)) nav button{white-space:normal;overflow-wrap:anywhere;font-size:13px;padding:5px}
+#app:not(:has(.biz)) nav #business{grid-column:span 2}
+#app:not(:has(.biz)) nav #home{grid-column:3}
+#app:not(:has(.biz)) nav #edit{grid-column:1}
+#app:not(:has(.biz)) nav #times{grid-column:3}
+#app:not(:has(.biz)) nav #home{font-size:12px}
+#app:not(:has(.biz)) #studio{height:calc(100dvh - 295px)}
+}

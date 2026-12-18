@@ -2,7 +2,7 @@
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Brussels'})
 const cash=x=>x.toLocaleString('nl-BE',{style:'currency',currency:'EUR'}),sum=(a,f)=>a.reduce((s,r)=>s+f(r),0),cost=r=>r.cost+r.extra,margin=r=>r.price-cost(r)
-const tabs=['Dashboard','Boekingen','Klanten','Onkosten','Aanvragen','Koppelingen','Inkomsten','Winst & analyse','Uurregistratie','Voorraad & materialen','E-mailmarketing','Rapporten'],states=['Aanvraag','Gepland','Afgewerkt','Uitgave','Geannuleerd']
+const tabs=['Dashboard','Boekingen','Klanten','Onkosten','Aanvragen','Koppelingen','Inkomsten','Winst & analyse','Uurregistratie','Voorraad & materialen','E-mailmarketing','Rapporten','Websitestatistieken'],states=['Aanvraag','Gepland','Afgewerkt','Uitgave','Geannuleerd']
 let mailReady=false,mailLog={},rows=[],rev,inbox=[],tab=0,year=today().slice(0,4),month='',p=$('panel')
 const opts=(a,v)=>a.map(x=>'<option '+(x===v?'selected':'')+'>'+esc(x)+'</option>').join('')
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{p.classList.toggle('biz',b.id==='business');$('tools').hidden=b.id==='business'}))
@@ -31,7 +31,7 @@ async function save(next){
  rev=d.rev;rows=next;if(p.classList.contains('biz'))draw();note('Bewaard')
  }catch(e){alert(e.message.includes('409')?'Elders gewijzigd. Open Klanten & opdrachten opnieuw.':e.message)}
 }
-const group=(a,f)=>Array.from(Map.groupBy(a,f))
+const group=(a,f)=>{const result=new Map();for(const item of a){const key=f(item);if(!result.has(key))result.set(key,[]);result.get(key).push(item)}return Array.from(result)}
 const types=['Klant','Materiaal','Verbruik','Uren','Campagne','Inkomst','Aanvulling']
 const kind=k=>rows.filter(r=>r.status===k)
 const jobs=()=>rows.filter(r=>['Gepland','Afgewerkt'].includes(r.status))
@@ -53,8 +53,9 @@ const table=(heads,lines)=>lines.length?'<div class="scroll"><table><thead><tr>'
 const tone=v=>'<b class="'+(v<0?'neg':'pos')+'">'+cash(v)+'</b>'
 const rowlink=(r,label=r.name)=>'<button class="link" data-key="'+esc(r.id)+'">'+esc(label)+'</button>'
 const months='Jan Feb Mrt Apr Mei Jun Jul Aug Sep Okt Nov Dec'.split(' ')
-const order=[0,1,2,4,6,3,7,8,9,10,11,5]
+const order=[0,1,2,4,6,3,7,8,9,10,11,12,5]
 const icon=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4','M4 21v-2a7 5 0 0 1 14 0v2 M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0','M4 5l15 15m-12 0h12V8','M3 5h18v14H3z M3 6l9 7 9-7','M8 16l8-8 M11 7l3-3a5 5 0 0 1 7 7l-3 3 M13 17l-3 3a5 5 0 1 1-7-7l3-3','M4 19L19 4M7 4h12v12','M3 18l6-8 5 4 7-10 M3 21h18','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 6v6l4 2','M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10','M3 10v5h5l12 5V4L8 10z M8 10v5l2 6H6l-2-6','M4 3h16v18H4z M8 7h8 M8 11h8 M8 15h5']
+icon[12]='M3 3v18h18M6 15l4-6 4 3 6-8'
 function draw(){
  const all=[...rows,...inbox.filter(x=>!by(x.id))].sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||'')))
  const inPeriod=r=>r.date.startsWith(year+(month?'-'+month:''))
@@ -74,7 +75,7 @@ function draw(){
  <div class="desk"><div class="bar"><h1>${tabs[tab]}</h1><div class="actions">${dated?`<select aria-label="Jaar" id="yr">${opts([...new Set([year,today().slice(0,4),...all.map(r=>r.date.slice(0,4))])].sort(),year)}</select><select id="mo" aria-label="Maand"><option value="">Heel jaar</option>${months.map((m,i)=>{const v=String(i+1).padStart(2,'0');return '<option value="'+v+'" '+(month===v?'selected':'')+'>'+m+'</option>'}).join('')}</select>`:''}
  ${tab===0?'<button id="expense">+ Uitgave</button>':''}${tools[tab]?'<button class="gold" id="add">+ '+tools[tab]+'</button>':''}</div></div>
  ${[0,7,11].includes(tab)?stats+`<p class="muted">Marge ${pct}　·　${rate} per uur　·　Vóór eigen loon en belastingen. Alleen afgewerkte boekingen en losse inkomsten en kosten.</p>`+charts:''}
- <article><div class="bar"><h3>${['Recente opdrachten','Planning & historiek','Klantenbestand','Losse uitgaven','Open aanvragen','Leads importeren','Omzet & overige inkomsten','Per behandeling','Uren per werkdag','Producten','Campagnes','Maandrapporten · '+year][tab]}</h3><div class="actions" id="buttons"></div></div><div id="listbiz"></div></article><div id="morebiz"></div><dialog id="modal"></dialog></div>`
+ <article><div class="bar"><h3>${['Recente opdrachten','Planning & historiek','Klantenbestand','Losse uitgaven','Open aanvragen','Leads importeren','Omzet & overige inkomsten','Per behandeling','Uren per werkdag','Producten','Campagnes','Maandrapporten · '+year,'Websiteactiviteit'][tab]}</h3><div class="actions" id="buttons"></div></div><div id="listbiz"></div></article><div id="morebiz"></div><dialog id="modal"></dialog></div>`
  if(tab===0){
  const desk=p.querySelector('.desk')
  desk.classList.add('board')
@@ -151,7 +152,7 @@ function draw(){
  }
  }
  }
- p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;draw();scrollTo(0,0)})
+ p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;draw();p.querySelector('.desk').scrollTop=0;scrollTo(0,0)})
  if(dated){$('yr').onchange=e=>{year=e.target.value;draw()};$('mo').onchange=e=>{month=e.target.value;draw()}}
  if($('expense'))$('expense').onclick=()=>edit({status:'Uitgave'})
  if($('add'))$('add').onclick=()=>openRow({status:tools[tab]==='Boeking'?'Gepland':tools[tab]})
@@ -159,6 +160,27 @@ function draw(){
  function openRow(r){types.includes(r.status)?special(r):edit(r)}
  const root=$('listbiz'),more=$('morebiz'),btn=(l,fn)=>{const b=document.createElement('button');b.textContent=l;b.onclick=fn;$('buttons').append(b)}
  function wire(){p.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>openRow(all.find(r=>r.id===b.dataset.key)))}
+ if(tab===12){
+ const token=year+(month?'-'+month:'')
+ root.textContent='Statistieken ophalen…'
+ call('analytics',token).then(({hits,inquiries})=>{
+ if(!root.isConnected)return
+ const pages=new Map(),sources=new Map(),events={view:0,mail:0,tel:0,whatsapp:0}
+ for(const {category,n} of hits){
+ const [event,page,source]=category.split('/')
+ events[event]+=n
+ if(event==='view'){
+ pages.set(page,(pages.get(page)||0)+n)
+ sources.set(source,(sources.get(source)||0)+n)
+ }
+ }
+ const sorted=m=>[...m].sort((a,b)=>b[1]-a[1]).map(([s,n])=>[esc(s),n])
+ root.innerHTML='<p>Cloudflare-site · '+token+' · gemeten vanaf de installatie. Weergaven zijn geen unieke bezoekers. Herkomst volgt de verwijzende website per pagina.</p>'+table(['Activiteit','Aantal'],[...(hits.length?[['Paginaweergaven',events.view],['WhatsApp-klikken',events.whatsapp],['Telefoonklikken',events.tel],['E-mailklikken',events.mail]]:[]),['Webaanvragen',inquiries]])
+ more.innerHTML=hits.length?'<div class="split"><article><h3>Websiteonderdelen</h3>'+table(['Onderdeel','Weergaven'],sorted(pages))+'</article><article><h3>Herkomst</h3>'+table(['Bron','Weergaven'],sorted(sources))+'</article></div>':'<p>Voor deze periode zijn nog geen paginaweergaven of klikken gemeten.</p>'
+ cards()
+ }).catch(()=>{root.textContent='Ophalen mislukt. Open dit onderdeel opnieuw.'})
+ return
+ }
  if(tab===5){
  root.innerHTML='<p>Kies een CSV met naam, telefoon of e-mail. Nieuwe contacten worden aanvragen, zonder marketingtoestemming.</p><select id="src">'+opts(['Facebook','Instagram','Google','Andere'])+'</select><br><input type="file" id="file" accept=".csv,text/csv"><p><a href="https://business.facebook.com/" target="_blank" rel="noopener">Meta Business Suite ↗</a>　<a href="https://ads.google.com/" target="_blank" rel="noopener">Google Ads ↗</a></p>Handmatige import. Open een boeking voor Google Agenda.'
  $('file').onchange=async e=>{const f=e.target.files[0];if(f)importFile(await f.text(),all)};return}
@@ -171,8 +193,32 @@ function draw(){
  more.innerHTML='<article><h3>Nieuwsbrief · '+audience().length+' adressen</h3><p>'+(mailReady?'Brevo ingesteld · tot 35 adressen per directe campagne.':'Verzending niet gekoppeld. Gebruik de HTML- en CSV-export voor Brevo.')+' Beheer toestemming op de klantfiche. Controleer afmeldingen bij je mailprovider voor verzending. Aanvragen zijn standaard uitgesloten.</p><a href="https://app.brevo.com/" target="_blank" rel="noopener">Brevo openen ↗</a></article>'
  }
  if(tab===8)more.innerHTML='<article><h3>Uren op afgewerkte boekingen · '+hours+' u</h3>'+table(['Klant','Dienst','Basisuren','Extra geregistreerd','Totaal'],done.map(r=>[rowlink(r),esc(r.service),by(r.id).hours,round(r.hours-by(r.id).hours),r.hours]))+'<p>Het dashboard telt uren in de maand van de afgewerkte boeking. Vul dezelfde uren maar één keer in.</p></article>'
+ if([7,11,1,3,6,8,9].includes(tab)){
+ btn('Download PDF',async e=>{
+ const button=e.currentTarget
+ button.disabled=true
+ try{
+ const when=(month?months[Number(month)-1]+' ':'')+year
+ const summary=[['Inkomsten',cash(sales)],['Onkosten',cash(out)],['Resultaat',cash(net)],['Gewerkte uren',hours+' u']]
+ const figures=a=>[cash(a.sales),cash(a.out),cash(a.net),a.hours,a.rate,a.pct.replace('.',',')]
+ const titles=['Inkomsten','Kosten','Resultaat','Uren','Per uur','Marge']
+ const sections=[]
+ if(tab===11&&!month)sections.push(['Maandresultaten',['Maand',...titles],bars.map((a,i)=>[months[i],...figures(a)])])
+ if(tab===7||tab===11){
+ sections.push(['Kostenverdeling',['Soort','Bedrag'],[['Producten en verbruik',cash(sum(done,r=>r.cost))],['Andere opdrachtkosten',cash(sum(done,r=>r.extra))],['Losse onkosten',cash(sum(period.filter(r=>r.status==='Uitgave'),cost))]]])
+ sections.push(['Behandelingen vóór losse onkosten',['Dienst',...titles],services.map(([k,a,n])=>[k+' × '+n,...figures(a)])])
+ }else if(tab===1){
+ sections.push(['Overzicht',['Datum','Klant','Dienst','Wagen','Prijs'],work.filter(inPeriod).filter(a=>Object.values(a).join(' ').toLowerCase().includes(search.value.toLowerCase())).map(a=>[a.date,a.name,a.service+' · '+a.status,a.car||'',cash(a.price)])])
+ }else{
+ const data=Array.from(root.querySelectorAll('tr'),tr=>Array.from(tr.cells).filter(c=>!c.classList.contains('expand')).map(c=>c.textContent))
+ sections.push(['Overzicht',data.shift()||[],data])
+ }
+ await reportPDF(tabs[tab],tab===9?today():when,[7,11].includes(tab)?summary:[],sections)
+ }finally{button.disabled=false}
+ })
+ }
  if(tab===11||tab===7){
- btn('Afdrukken / PDF',()=>window.print())
+
  more.innerHTML='<article><h3>Kostenverdeling · geselecteerde periode</h3>'+table(['Soort','Bedrag'],[['Producten en verbruik',cash(sum(done,r=>r.cost))],['Andere opdrachtkosten',cash(sum(done,r=>r.extra))],['Losse onkosten',cash(sum(period.filter(r=>r.status==='Uitgave'),cost))],['Resultaat',tone(net)]])+'</article>'
  }
  const search=document.createElement('input');search.type='search';search.setAttribute('aria-label','Zoek in dit overzicht');search.placeholder='Zoeken…';if(![0,7,11].includes(tab))$('buttons').prepend(search)
@@ -261,7 +307,7 @@ function edit(r){
  const b=document.createElement('button');b.type='button';b.textContent='Klantfiche';b.onclick=()=>{const {name,email,phone,car}=get();d.close();special(contact||{status:'Klant',name,email,phone,car})};form.querySelector('.actions').append(b)
  if(r.id&&jobs().some(a=>a.id===r.id))for(const k of ['Uren','Verbruik']){const c=document.createElement('button');c.type='button';c.textContent='+ '+k;c.onclick=()=>{d.close();special({status:k,job:r.id,date:r.date})};form.querySelector('.actions').append(c)}
  $('repeat').onclick=()=>{const {name,phone,email,car,source}=get();d.close();edit({name,phone,email,car,source})}
- $('agenda').onclick=()=>{const a=get(),b=new Date(a.date+'T00:00:00Z');b.setUTCDate(b.getUTCDate()+1);window.open('https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:[a.service,a.car,a.name].join(' · '),dates:(a.date+'/'+b.toISOString().slice(0,10)).replaceAll('-','')}),'_blank','noopener')}
+ $('agenda').onclick=()=>{const a=get(),b=new Date(a.date+'T00:00:00Z');b.setUTCDate(b.getUTCDate()+1);window.open('https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:[a.service,a.car,a.name].join(' · '),ctz:'Europe/Brussels',dates:a.time?[0,Math.round((a.hours||1)*60)].map(n=>new Date(Date.parse(a.date+'T'+a.time+':00Z')+n*60000).toISOString().slice(0,19).replace(/[-:]/g,'')).join('/'):(a.date+'/'+b.toISOString().slice(0,10)).replaceAll('-','')}),'_blank','noopener')}
  }
 }
 function importFile(s,all){
@@ -280,4 +326,5 @@ function importFile(s,all){
  if(confirm(added.length+' nieuwe aanvragen toevoegen?'))save([...rows,...added])
 }
 })()
+
 

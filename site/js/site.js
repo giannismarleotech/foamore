@@ -1,3 +1,18 @@
+;(()=>{
+ if(window.top!==window||navigator.webdriver||navigator.globalPrivacyControl||navigator.doNotTrack==='1')return
+ const page=location.pathname.split('/')[1].replace(/\.html$/,'')||'home'
+ let origin=''
+ try{origin=new URL(document.referrer).hostname}catch{}
+ const source=origin===location.hostname?'Intern':/facebook\.|fb\.com/.test(origin)?'Facebook':origin.includes('instagram.')?'Instagram':origin.includes('google.')?'Google':origin?'Overige':'Direct'
+ const hit=event=>fetch('/api/cms?op=hit',{method:'POST',credentials:'omit',keepalive:true,referrerPolicy:'origin',body:JSON.stringify({page,source,event})}).catch(()=>{})
+ hit('view')
+ document.addEventListener('click',e=>{
+ const href=e.target.closest?.('a')?.href||''
+ if(href.startsWith('tel:'))hit('tel')
+ else if(href.startsWith('mailto:'))hit('mail')
+ else if(/^https:\/\/(wa\.me|([a-z]+\.)?whatsapp\.com)\//i.test(href))hit('whatsapp')
+ },true)
+})()
 /* Foamoré versie C */
 (() => {
 document.documentElement.classList.add('js');
@@ -404,3 +419,4 @@ function frame() {
 }
 requestAnimationFrame(frame);
 })();
+

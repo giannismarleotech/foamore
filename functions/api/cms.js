@@ -19,25 +19,44 @@ if(op==='photo'){
  return file?new Response(new Uint8Array(file),{headers:{'Content-Type':'image/webp','Cache-Control':'public,max-age=31536000,immutable','X-Content-Type-Options':'nosniff'}}):reply({},404)
 }
 if(req.method!=='POST'||req.headers.get('origin')!==url.origin)return reply({},403)
+const localDay=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Brussels'})
+if(op==='hit'){
+ const s=await req.text()
+ if(s.length>256)return reply({},400)
+ const {page,source,event}=JSON.parse(s)||{}
+ if(!['view','tel','mail','whatsapp'].includes(event)||!['Intern','Facebook','Instagram','Google','Overige','Direct'].includes(source))return reply({},400)
+ const section=['home','advies','lakcorrectie','car-detailing','keramische-coating','ppf','wrapping','interieurreiniging','new-car-protection','werkgebied','realisaties'].includes(page)?page:'overige'
+ const k=['stats',localDay(),event,section,source].join('/')
+ await stmt("INSERT INTO studio(k,v) VALUES(?,1) ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1",k).run()
+ return reply({})
+}
 if(op==='inquiry'){
  const f=await req.formData()
  if(f.get('website'))return reply({})
  const data=Object.fromEntries(['naam','telefoon','email','wagen','bericht','coatingpakket','dienst'].map(k=>[k,f.getAll(k).join(', ').slice(0,2000)]))
  if(!data.naam.trim()||!(data.telefoon||data.email))return reply({},400)
- await store.setJSON('inbox/'+randomUUID(),{...data,date:new Date().toISOString().slice(0,10)})
+ await store.setJSON('inbox/'+randomUUID(),{...data,date:localDay()})
  return reply({})
 }
-const cookie=v=>({'Set-Cookie':'__Host-studio='+v+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(v?28800:0)})
+const ttl=op==='login'&&url.searchParams.get('remember')==='1'?2592000:28800
+const cookie=v=>({'Set-Cookie':'__Host-studio='+v+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(v?ttl:0)})
 if(op==='login'){
  if(digest(await req.text())!==await store.get("auth"))return reply({},401)
  const token=randomUUID()+randomUUID()
- await store.setJSON('sessions/'+digest(token),Date.now()+28800000)
+ await store.setJSON('sessions/'+digest(token),Date.now()+ttl*1000)
  return reply({},200,cookie(token))
 }
 const key='sessions/'+digest(req.headers.get('cookie')?.match(/(?:^|; )__Host-studio=([^;]+)/)?.[1]||'')
 if(!(await read(key)>Date.now()))return reply({},401)
 const enabled=async()=>await store.get('crm_access')==='paid'
-if(['crm','savecrm','campaign'].includes(op)&&!(await enabled()))return reply({error:'CRM_LOCKED'},402)
+if(['crm','savecrm','campaign','analytics'].includes(op)&&!(await enabled()))return reply({error:'CRM_LOCKED'},402)
+if(op==='analytics'){
+ const period=await req.text()
+ if(!/^\d{4}(-\d{2})?$/.test(period))return reply({},400)
+ const hits=await stmt("SELECT substr(k,18) AS category, SUM(CAST(v AS INTEGER)) AS n FROM studio WHERE k GLOB ? GROUP BY category",'stats/'+period+'*').all()
+ const inquiries=await stmt("SELECT COUNT(*) AS n FROM studio WHERE k GLOB 'inbox/*' AND json_extract(v,'$.date') GLOB ?",period+'*').first()
+ return reply({hits:hits.results,inquiries:inquiries.n})
+}
 if(op==='campaign'){
  if(!env.BREVO_API_KEY||!env.BREVO_SENDER||!Number(env.BREVO_FOLDER))return reply({error:'Brevo is nog niet ingesteld.'},503)
  const {id,rev,html,count}=await req.json()
@@ -100,4 +119,5 @@ if(op==='draft'||op==='live-save'){
 }
 return reply({},400)
 }
+
 
