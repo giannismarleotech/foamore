@@ -111,6 +111,34 @@ function calendar(r,google){
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Foamore//CRM//NL','BEGIN:VEVENT','UID:'+r.id+'@foamoredetailing.be','DTSTAMP:'+fmt(Date.now())+'Z','DTSTART;TZID=Europe/Brussels:'+start,'DTEND;TZID=Europe/Brussels:'+end,'SUMMARY:'+safe(label(r)),'DESCRIPTION:'+safe(details),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Foamore herinnering','TRIGGER:PT0S','END:VALARM','END:VEVENT','END:VCALENDAR','']
  download('Foamore-'+r.date+'.ics','text/calendar;charset=utf-8',lines.map(l=>l.match(/.{1,18}/gu)?.join('\r\n ')||'').join('\r\n'))
 }
+function agendaBox(root){
+ const box=document.createElement('details')
+ box.className='agendaBox'
+ box.innerHTML='<summary>Agenda koppelen · Google / Apple</summary><p>Eenmalig abonneren voor boekingen, afgewerkte opdrachten, open herinneringen, aanvragen en campagnes. Zonder tijdstip komen ze bovenaan de dag. Een boeking zonder duur reserveert één uur.</p><p>Alleen lezen. Pas je planning aan in de CRM. Je agenda bepaalt wanneer ze vernieuwt en welke meldingen je krijgt. Zet meldingen daar aan. Voeg dezelfde afspraak niet nog eens apart toe.</p><p>Iedereen met de privélink ziet namen, behandelingen en tijdstippen. Deel hem niet.</p><div class="calendarSetup"></div>'
+ root.prepend(box)
+ const setup=box.lastChild
+ function paint(active){
+ setup.innerHTML=active?'<b>Privélink actief</b><p>Bij vernieuwen vervalt je vorige link.</p><button>Link vernieuwen</button> <button>Link intrekken</button>':'<button class="gold">Privélink aanmaken</button>'
+ const [create,stop]=setup.querySelectorAll('button')
+ if(stop)stop.onclick=async()=>{if(confirm('Alle agenda-abonnementen stoppen? Verwijder de agenda ook op je toestel.')){await call('calendar','stop');paint(false)}}
+ create.onclick=async()=>{
+ if(active&&!confirm('Oude link ongeldig maken? Voeg de nieuwe link daarna opnieuw toe in je agenda.'))return
+ create.disabled=true
+ try{
+ const {key}=await call('calendar','create')
+ const link=location.origin+'/api/cms?op=planning&key='+key
+ paint(true)
+ const info=document.createElement('div')
+ info.innerHTML='<p>Kopieer de link nu. Hij wordt één keer getoond.</p><input readonly aria-label="Privélink"><button>Kopieer link</button> <a>Apple Agenda openen</a><p>Google Agenda op computer → Andere agenda’s → + → Via URL. Plak de link en voeg de agenda toe.</p>'
+ info.querySelector('input').value=link
+ info.querySelector('a').href=link.replace(/^https:/,'webcal:')
+ info.querySelector('button').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(link);b.textContent='Gekopieerd'}catch{info.querySelector('input').select();b.textContent='Kopieer handmatig'}}
+ setup.prepend(info)
+ }finally{create.disabled=false}
+ }
+ }
+ box.ontoggle=async()=>{if(box.open&&!setup.children.length){setup.textContent='Controleren…';paint((await call('calendar','status')).active)}}
+}
 function followList(root){
  const all=reminders(),open=all.filter(r=>!r.done),past=all.filter(r=>r.done)
  function item(r){
@@ -257,7 +285,7 @@ function draw(){
  function openRow(r){types.includes(r.status)?special(r):edit(r)}
  const root=$('listbiz'),more=$('morebiz'),btn=(l,fn)=>{const b=document.createElement('button');b.textContent=l;b.onclick=fn;$('buttons').append(b)}
  function wire(){p.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>openRow(all.find(r=>r.id===b.dataset.key)))}
- if(tab===13){$('add').textContent='+ Nieuw';$('add').onclick=()=>follow();followList(root);return}
+ if(tab===13){$('add').textContent='+ Nieuw';$('add').onclick=()=>follow();followList(root);agendaBox(root);return}
  if(tab===12){
  const filters=$('yr').closest('.actions')
  root.before(filters)
@@ -309,6 +337,7 @@ function draw(){
  }
  if(tab===5){
  root.innerHTML='<p>Kies een CSV met naam, telefoon of e-mail. Nieuwe contacten worden aanvragen, zonder marketingtoestemming.</p><select id="src">'+opts(['Facebook','Instagram','Google','Andere'])+'</select><br><input type="file" id="file" accept=".csv,text/csv"><p><a href="https://business.facebook.com/" target="_blank" rel="noopener">Meta Business Suite ↗</a>　<a href="https://ads.google.com/" target="_blank" rel="noopener">Google Ads ↗</a></p>Handmatige import. Open een boeking voor Google Agenda.'
+ agendaBox(root)
  $('file').onchange=async e=>{const f=e.target.files[0];if(f)importFile(await f.text(),all)};return}
  if(tab===9){
  btn('+ Aanvulling',()=>special({status:'Aanvulling'}));btn('Verbruik boeken',()=>special({status:'Verbruik'}))

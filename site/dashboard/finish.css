@@ -201,3 +201,4 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .biz .follow>button{width:100%;margin-top:8px}
 .biz .followItem+details summary{padding:16px 0;cursor:pointer}
 @media(max-width:370px){#app .biz .desk:has(.followItem, #listbiz details)>.bar h1{font-size:20px}}
+.biz .agendaBox{padding:14px;background:#23252a;border-radius:10px;margin-bottom:14px;overflow-wrap:anywhere}.biz .agendaBox summary,.biz .agendaBox a{color:#ffdc94;cursor:pointer;font-weight:600}.biz .agendaBox button{margin:6px 0}.biz .agendaBox input{width:100%;min-width:0}
