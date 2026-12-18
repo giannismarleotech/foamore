@@ -73,7 +73,7 @@ function draw(){
  if(tab===0){
  const desk=p.querySelector('.desk')
  desk.classList.add('board')
- const glyph=i=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="${icon[i]}"/></svg>`
+ const glyph=i=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="${icon[i]}"/></svg>`
  const palette=['#e9bd73','#75a1ff','#bb94ed','#91ced7','#8990ac']
  const green='#58cb8b',red='#f27770',gold=palette[0]
  const point=(k,v,c)=>`<div class="metric"><span>${c?'<i style="background:'+c+'"></i>':''}${esc(k)}</span><b>${esc(v)}</b></div>`
@@ -91,13 +91,13 @@ function draw(){
  const floor=Math.min(0,...bars.map(a=>a.net)),y=v=>Math.round(148-136*(v-floor)/(max-floor)),zero=y(0)
  const chart=`<svg class="annual" viewBox="0 0 600 178" role="img" aria-label="Maandelijks verloop van inkomsten, kosten en resultaat">${[0,.5,1].map(n=>{const v=floor+n*(max-floor);return '<path d="M56 '+y(v)+'H600" stroke="#36383c"/><text x="52" text-anchor="end" y="'+(y(v)+4)+'">'+Math.round(v).toLocaleString('nl-BE')+'</text>'}).join('')}${bars.map((a,i)=>`<g><title>${months[i]} · ${cash(a.sales)} inkomsten · ${cash(a.out)} kosten · ${cash(a.net)} resultaat</title>${[a.sales,a.out].map((v,j)=>`<rect x="${64+i*45+j*15}" y="${y(v)}" width="13" height="${zero-y(v)}" rx="2" fill="${j?red:green}"/>`).join('')}<text x="${78+i*45}" y="168" text-anchor="middle">${months[i]}</text></g>`).join('')}<path d="M56 ${zero}H600" stroke="#888"/><polyline points="${bars.map((a,i)=>[78+i*45,y(a.net)].join(',')).join(' ')}" fill="none" stroke="${gold}" stroke-width="2.5"/>${bars.map((a,i)=>`<circle cx="${78+i*45}" cy="${y(a.net)}" r="4" fill="${gold}"/>`).join('')}</svg>`
  const kpis=[['Inkomsten',cash(sales),green,6],['Onkosten',cash(out),red,3],['Resultaat',cash(net),gold,7],['Gewerkte uren',hours+' u','#79bbff',8],['Boekingen',work.filter(a=>inPeriod(a)&&['Gepland','Afgewerkt'].includes(a.status)).length,'#c29bfb',1]]
- desk.innerHTML=`<div class="bar"><h1>Overzicht · ${year}</h1><div class="actions">${desk.querySelector('.actions').innerHTML}</div></div>
+ desk.innerHTML=`<div class="bar"><h1>Overzicht</h1><div class="actions">${desk.querySelector('.actions').innerHTML}</div></div>
  <div class="stats">${kpis.map(([k,v,c,i])=>`<button data-tab="${i}" style="--ink:${c}">${glyph(i)}<span>${k}<strong>${v}</strong></span></button>`).join('')}</div>
  <div class="panels">
  <article class="latest"><div class="bar">${header(1,'Boekingen')}<button class="gold" id="quickbook">+ Boeking</button></div><div id="listbiz"></div><div id="buttons"></div></article>
  <article class="profit">${header(7,'Winstanalyse')}<div class="radial">${ring('Marge',pct.replace('.',','),sales?[[Math.max(0,net)/sales*100,gold],[Math.min(1,out/sales)*100,net<0?red:green]]:[])}<div>${point('Inkomsten',cash(sales),green)+point('Onkosten',cash(out),red)+point('Resultaat',cash(net),gold)}</div></div></article>
  <article class="expenses"><div class="bar">${header(3,'Onkosten')}<button class="gold" id="quickcost">+ Uitgave</button></div>${table(['Omschrijving','Datum','Bedrag'],expenses.slice(0,5).map(r=>[rowlink(r),esc(r.date),cash(cost(r))]))}</article>
- <article class="returns">${header(8,'Uren & rendement')}${point('Gewerkte uren',hours+' u')+point('Omzet per uur',hours?cash(revenue/hours):'—')+point('Resultaat per uur',rate)+point('Materiaal per opdracht',done.length?cash(sum(done,r=>r.cost)/done.length):'—')}</article>
+ <article class="returns">${header(8,'Uren en rendement')}${point('Gewerkte uren',hours+' u')+point('Omzet per uur',hours?cash(revenue/hours):'—')+point('Resultaat per uur',rate)+point('Materiaal per opdracht',done.length?cash(sum(done,r=>r.cost)/done.length):'—')}</article>
  <article class="mix">${header(11,'Omzet per pakket')}<div class="radial">${ring('Behandelingen',cash(revenue),slices.map(([,v],i)=>[pctOf(v),palette[i]]))}<div>${slices.map(([k,v],i)=>point(k,Math.round(pctOf(v))+'%',palette[i])).join('')||'Geen omzet'}</div></div></article>
  <article class="evolution">${header(7,'Maandresultaten · '+year)}<div class="chartScroll" tabindex="0">${chart}</div><div class="legend"> <span>● Inkomsten</span> <span>● Kosten</span> <span>━ Resultaat</span></div></article>
  <article class="ranking">${header(6,'Topdiensten op omzet')}${services.slice(0,5).map(([k,a],i)=>point((i+1)+'. '+k,cash(a.sales))).join('')||'<p>Nog geen afgewerkte boekingen.</p>'}</article>
@@ -109,13 +109,13 @@ function draw(){
  dock.setAttribute('aria-label','Snelmenu')
  const moreMenu=document.createElement('dialog')
  moreMenu.id='menuSheet'
- moreMenu.innerHTML='<div class="bar"><h3>Alle onderdelen</h3><button type="button">Sluiten</button></div><div class="choices"></div>'
+ moreMenu.innerHTML='<div class="bar"><h3>Meer</h3><button type="button">Sluiten</button></div><div class="choices"></div>'
  moreMenu.querySelector('button').onclick=()=>moreMenu.close()
  moreMenu.onclick=e=>{if(e.target===moreMenu)moreMenu.close()}
  const fast=[0,1,2,8]
  for(const i of [...fast,-1]){
  const b=document.createElement('button')
- b.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="'+(icon[i]||'M3 6h18M3 12h18M3 18h18')+'"/></svg>'+({0:'Overzicht',1:'Boekingen',2:'Klanten',8:'Uren','-1':'Meer'})[i]
+ b.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8"><path d="'+(icon[i]||'M3 6h18M3 12h18M3 18h18')+'"/></svg>'+({0:'Overzicht',1:'Boekingen',2:'Klanten',8:'Uren','-1':'Meer'})[i]
  if(i===tab||i===-1&&!fast.includes(tab))b.setAttribute('aria-current','page')
  if(i===-1)b.onclick=()=>{install.hidden=installer.hidden;moreMenu.showModal();moreMenu.scrollTop=0}
  else b.dataset.tab=i
@@ -133,7 +133,10 @@ function draw(){
  install.textContent='App installeren'
  install.hidden=installer.hidden
  install.onclick=()=>{moreMenu.close();installer.click()}
- choices.append(install)
+ const settings=document.createElement('h4')
+ settings.textContent='Op dit toestel'
+ choices.append(settings,feedback.control(),install)
+ p.querySelector('.rail').insertBefore(feedback.control(),p.querySelector('.rail img'))
  
  p.append(dock,moreMenu)
  const title=p.querySelector('h1')
