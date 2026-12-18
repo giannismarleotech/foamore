@@ -7,12 +7,6 @@ let mailReady=false,mailLog={},rows=[],rev,inbox=[],tab=0,year=today().slice(0,4
 const opts=(a,v)=>a.map(x=>'<option '+(x===v?'selected':'')+'>'+esc(x)+'</option>').join('')
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{p.classList.toggle('biz',b.id==='business');$('tools').hidden=b.id==='business'}))
 $('business').onclick=async()=>{
- if(!crmEnabled){
- p.classList.remove('biz')
- show('business','Business CRM').innerHTML+=notice+'<button class="gold" id="backSite">Terug naar websitebeheer</button>'
- $('backSite').onclick=()=>$('home').click()
- return
- }
  show('business','').textContent='Gegevens ophalen…'
  let d
  try{d=await call('crm')}catch(error){
@@ -97,7 +91,7 @@ function draw(){
  const floor=Math.min(0,...bars.map(a=>a.net)),y=v=>Math.round(148-136*(v-floor)/(max-floor)),zero=y(0)
  const chart=`<svg class="annual" viewBox="0 0 600 178" role="img" aria-label="Maandelijks verloop van inkomsten, kosten en resultaat">${[0,.5,1].map(n=>{const v=floor+n*(max-floor);return '<path d="M56 '+y(v)+'H600" stroke="#36383c"/><text x="52" text-anchor="end" y="'+(y(v)+4)+'">'+Math.round(v).toLocaleString('nl-BE')+'</text>'}).join('')}${bars.map((a,i)=>`<g><title>${months[i]} · ${cash(a.sales)} inkomsten · ${cash(a.out)} kosten · ${cash(a.net)} resultaat</title>${[a.sales,a.out].map((v,j)=>`<rect x="${64+i*45+j*15}" y="${y(v)}" width="13" height="${zero-y(v)}" rx="2" fill="${j?red:green}"/>`).join('')}<text x="${78+i*45}" y="168" text-anchor="middle">${months[i]}</text></g>`).join('')}<path d="M56 ${zero}H600" stroke="#888"/><polyline points="${bars.map((a,i)=>[78+i*45,y(a.net)].join(',')).join(' ')}" fill="none" stroke="${gold}" stroke-width="2.5"/>${bars.map((a,i)=>`<circle cx="${78+i*45}" cy="${y(a.net)}" r="4" fill="${gold}"/>`).join('')}</svg>`
  const kpis=[['Inkomsten',cash(sales),green,6],['Onkosten',cash(out),red,3],['Resultaat',cash(net),gold,7],['Gewerkte uren',hours+' u','#79bbff',8],['Boekingen',work.filter(a=>inPeriod(a)&&['Gepland','Afgewerkt'].includes(a.status)).length,'#c29bfb',1]]
- desk.innerHTML=`<div class="bar"><h1>Business Dashboard · ${year}</h1><div class="actions">${desk.querySelector('.actions').innerHTML}</div></div>
+ desk.innerHTML=`<div class="bar"><h1>Overzicht · ${year}</h1><div class="actions">${desk.querySelector('.actions').innerHTML}</div></div>
  <div class="stats">${kpis.map(([k,v,c,i])=>`<button data-tab="${i}" style="--ink:${c}">${glyph(i)}<span>${k}<strong>${v}</strong></span></button>`).join('')}</div>
  <div class="panels">
  <article class="latest"><div class="bar">${header(1,'Boekingen')}<button class="gold" id="quickbook">+ Boeking</button></div><div id="listbiz"></div><div id="buttons"></div></article>
@@ -105,7 +99,7 @@ function draw(){
  <article class="expenses"><div class="bar">${header(3,'Onkosten')}<button class="gold" id="quickcost">+ Uitgave</button></div>${table(['Omschrijving','Datum','Bedrag'],expenses.slice(0,5).map(r=>[rowlink(r),esc(r.date),cash(cost(r))]))}</article>
  <article class="returns">${header(8,'Uren & rendement')}${point('Gewerkte uren',hours+' u')+point('Omzet per uur',hours?cash(revenue/hours):'—')+point('Resultaat per uur',rate)+point('Materiaal per opdracht',done.length?cash(sum(done,r=>r.cost)/done.length):'—')}</article>
  <article class="mix">${header(11,'Omzet per pakket')}<div class="radial">${ring('Behandelingen',cash(revenue),slices.map(([,v],i)=>[pctOf(v),palette[i]]))}<div>${slices.map(([k,v],i)=>point(k,Math.round(pctOf(v))+'%',palette[i])).join('')||'Geen omzet'}</div></div></article>
- <article class="evolution">${header(7,'Maandresultaten · '+year)}${chart}<div class="legend"> <span>● Inkomsten</span> <span>● Kosten</span> <span>━ Resultaat</span></div></article>
+ <article class="evolution">${header(7,'Maandresultaten · '+year)}<div class="chartScroll" tabindex="0">${chart}</div><div class="legend"> <span>● Inkomsten</span> <span>● Kosten</span> <span>━ Resultaat</span></div></article>
  <article class="ranking">${header(6,'Topdiensten op omzet')}${services.slice(0,5).map(([k,a],i)=>point((i+1)+'. '+k,cash(a.sales))).join('')||'<p>Nog geen afgewerkte boekingen.</p>'}</article>
  </div><p class="muted">Resultaat vóór eigen loon en belastingen. Alleen afgewerkte boekingen en losse inkomsten en kosten tellen mee. De maandgrafiek toont het volledige jaar.</p><div id="morebiz"></div><dialog id="modal"></dialog>`
  }

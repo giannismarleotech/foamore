@@ -1,0 +1,55 @@
+@media screen{
+:root{color-scheme:dark}
+body{background:#0e1013;color:#f6f6f4}
+#login .mark{border-radius:24%;width:76px;margin-bottom:12px}
+#login label,.biz label,.biz small,.biz .bar small,.biz p,.biz th,.biz .board th,.biz td:before,#state{color:#c8cbd1}
+#app header nav button,#app header #exit{color:#eee;background:#222429}
+#app header nav button.active,#app header nav button:hover,button.gold,button.gold:hover,.biz .rail button.chosen{background:#efd099;color:#19150f}
+.biz :is(input,textarea,select),#login input:not([type=checkbox]){background:#16191e;color:#fff;border:1px solid #596069;border-radius:10px}
+::placeholder{color:#aeb5bf;opacity:1}
+button{touch-action:manipulation;transition:background-color .14s,color .14s}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #f1cb83;outline-offset:2px}
+.biz .board .metric,.biz .board :is(td,th),.biz .board td .link{font-size:13px;line-height:1.45}
+.biz .board .metric{gap:8px;flex-wrap:wrap}
+.biz .board .metric b{overflow-wrap:anywhere}
+.biz .desk article{border-color:#35383e;background:#191b20;border-radius:16px}
+.biz .desk h2{color:#faf8f3;line-height:1.3}
+.biz .choices button,.biz .rail button:not(.chosen){color:#e4e6eb;background:#1c1e23}
+.biz .choices button:hover,.biz .rail button:not(.chosen):hover{background:#38332a;color:#ffe1a3}
+}
+@media screen and (max-width:970px){
+.biz .desk{scroll-padding-block:16px}
+.biz .dock{background:#14161a;border-top:1px solid #363940}
+.biz .dock button{color:#cdd0d6;background:transparent;min-height:54px;font-size:12px}
+.biz .dock button[aria-current]{color:#ffda90;background:#302a21;border-radius:12px}
+.biz .choices button{min-height:50px;text-align:left;font-size:15px}
+.biz .desk .bar,.biz .desk .bar .actions{gap:8px;flex-wrap:wrap}
+.biz .desk .stats small{font-size:13px;line-height:1.35}
+.biz .desk .stats strong{font-size:clamp(16px,4.4vw,21px);line-height:1.35;overflow-wrap:anywhere}
+.biz .desk td,.biz .desk td .link,.biz .board td,.biz .board td .link{font-size:14px}
+.biz .desk td:before{color:#c6cbd3;font-size:13px}
+.biz dialog[open]{border-radius:18px;padding:16px}
+.biz .desk .radial{flex-wrap:wrap;gap:14px}
+.biz .desk .radial .wheel{width:154px;flex:0 0 154px;margin:auto}
+.biz .desk .radial .wheel b{font-size:16px}
+.biz .desk .radial>div:last-child{min-width:min(100%,200px);flex:1}
+.biz .board .metric{font-size:14px;padding-block:8px}
+}
+.biz :is(.choices,.rail) button.chosen,.biz :is(.choices,.rail) button.chosen span{background:#efd099;color:#19150f}
+.biz .board .stats button span{min-width:0;overflow-wrap:anywhere}
+@media screen and (max-width:970px){
+.biz .board .stats button:first-child strong,.biz .board .stats button:nth-child(2) strong{font-size:clamp(16px,4vw,21px)}
+.biz .board .stats button:nth-child(3) strong{font-size:25px}
+.biz .desk .chartScroll{overflow:auto;overscroll-behavior-x:contain}
+.biz .board .chartScroll .annual{min-width:595px}
+.biz .desk .radial .wheel span{font-size:13px}
+.biz .desk .radial .wheel div{overflow-wrap:anywhere}
+.biz .dock button{font-size:clamp(11px,3vw,13px)}
+}
+@media screen and (min-width:971px){
+.biz .board .latest table{width:100%;table-layout:fixed;min-width:0}
+.biz .board .latest :is(td,th,td .link){white-space:normal;overflow-wrap:anywhere;max-width:100%;vertical-align:top}
+.biz .board .latest :is(td,th):first-child,.biz .board .latest :is(td,th):nth-child(4){width:18%}
+.biz .board .latest :is(td,th):nth-child(6){width:7%}
+.biz .board .metric span{flex:1}
+}

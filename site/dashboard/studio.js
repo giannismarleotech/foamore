@@ -1,16 +1,9 @@
 const $=id=>document.getElementById(id),api='/api/cms?op='
-let crmEnabled=false
-const notice='<article style="border-color:#80683d;margin:0 0 18px;padding:18px;background:#262219"><small>BUSINESS CRM · VERGRENDELD</small><h2 style="margin:8px 0;font-size:19px">Extra functies beschikbaar na betaling</h2><p style="margin:0">Je kan je website, foto’s, prijzen en openingsuren gewoon aanpassen. Na ontvangst van de betaling activeert Marleo Tech ook klantenbeheer, boekingen, aanvragen, uren, voorraad, inkomsten, onkosten, winstanalyses, rapporten, websitestatistieken, e-mailmarketing en koppelingen.</p></article>'
-function access(value){
- crmEnabled=value===true
- $('business').textContent=crmEnabled?'Business CRM':'🔒 Business CRM'
-}
 let data={},saved={},live={},items=[],timer,busy=false
 function note(t){$('msg').hidden=false;$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,4200)}
 async function call(op,body=''){
  const r=await fetch(api+op+(op==='login'&&$('remember').checked?'&remember=1':''),{method:'POST',body})
  if(r.status===401){document.querySelectorAll('dialog[open]').forEach(d=>d.close());$('login').hidden=false;$('app').hidden=true;throw Error(op==='login'?'Controleer je toegangscode.':'Meld je opnieuw aan.')}
- if(r.status===402){access(false);$('home').click();throw Error('Business CRM is beschikbaar na betaling.')}
  if(!r.ok)throw Error('Actie mislukt. Probeer opnieuw ('+r.status+').')
  return r.json()
 }
@@ -23,9 +16,8 @@ function change(){
 window.onbeforeunload=e=>{if(!equal(data,saved)){e.preventDefault();e.returnValue=true}}
 async function init(){
  const r=await call('load')
- access(r.crmEnabled)
  live=r.live||{};saved=r.draft||live;data={...saved}
- $('login').hidden=true;$('app').hidden=false;change();if(crmEnabled)$('business').click();else overview()
+ $('login').hidden=true;$('app').hidden=false;change();$('business').click()
 }
 $('login').onsubmit=async e=>{e.preventDefault();await call('login',$('pw').value.trim());$('pw').value='';await init()}
 $('exit').onclick=async()=>{if(!equal(data,saved)&&!confirm('Niet-opgeslagen wijzigingen verlaten?'))return;await call('logout');window.onbeforeunload=null;location.reload()}
@@ -59,7 +51,7 @@ function show(id,title){
 }
 function overview(){
  const p=show('home','Website beheren')
- p.innerHTML+=(crmEnabled?'':notice)+'<div class="grid"><article><h2>Website</h2><p>Pas teksten en foto’s aan op de pagina.</p><button id="open" class="gold">Website bewerken →</button></article><article><h2>Prijzen</h2><p>Wijzig de tarieven voor alle pagina’s.</p><button id="rates">Prijzen aanpassen</button></article><article><h2>Openingsuren</h2><p>Kies per dag de uren of sluitingsdag.</p><button id="days">Uren aanpassen</button></article></div><a href="/" target="_blank" rel="noopener">Bekijk de live website ↗</a>'
+ p.innerHTML+='<div class="grid"><article><h2>Website</h2><p>Pas teksten en foto’s aan op de pagina.</p><button id="open" class="gold">Website bewerken →</button></article><article><h2>Prijzen</h2><p>Wijzig de tarieven voor alle pagina’s.</p><button id="rates">Prijzen aanpassen</button></article><article><h2>Openingsuren</h2><p>Kies per dag de uren of sluitingsdag.</p><button id="days">Uren aanpassen</button></article></div><a href="/" target="_blank" rel="noopener">Bekijk de live website ↗</a>'
  $('open').onclick=editor
  $('rates').onclick=()=>$('prices').click()
  $('days').onclick=hours
