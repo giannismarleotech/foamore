@@ -230,7 +230,7 @@ function draw(){
  btn('Ontvangers CSV · '+audience().length,()=>csv('Nieuwsbrief',[['EMAIL'],...audience().map(e=>[e])]))
  more.innerHTML='<article><h3>Nieuwsbrief · '+audience().length+' adressen</h3><p>'+(mailReady?'Brevo ingesteld · tot 35 adressen per directe campagne.':'Verzending niet gekoppeld. Gebruik de HTML- en CSV-export voor Brevo.')+' Beheer toestemming op de klantfiche. Controleer afmeldingen bij je mailprovider voor verzending. Aanvragen zijn standaard uitgesloten.</p><a href="https://app.brevo.com/" target="_blank" rel="noopener">Brevo openen ↗</a></article>'
  }
- if(tab===8)more.innerHTML='<article><h3>Uren op afgewerkte boekingen · '+hours+' u</h3>'+table(['Klant','Dienst','Basisuren','Extra geregistreerd','Totaal'],done.map(r=>[rowlink(r),esc(r.service),by(r.id).hours,round(r.hours-by(r.id).hours),r.hours]))+'<p>Het dashboard telt uren in de maand van de afgewerkte boeking. Vul dezelfde uren maar één keer in.</p></article>'
+ if(tab===8)more.innerHTML='<article><h3>Uren op afgewerkte boekingen · '+hours+' u</h3>'+table(['Klant','Dienst','Handmatig','Via uurregistratie','Totaal'],done.map(r=>[rowlink(r),esc(r.service),by(r.id).hours,round(r.hours-by(r.id).hours),r.hours]))+'<p>Het dashboard telt uren in de maand van de afgewerkte boeking. Vul dezelfde uren maar één keer in.</p></article>'
  if([7,11,1,3,6,8,9].includes(tab)){
  btn('Download PDF',async e=>{
  const button=e.currentTarget
@@ -293,7 +293,7 @@ function special(r){
  if(k==='Inkomst')fields+=input('name','Bron')+input('service','Omschrijving')+input('price','Bedrag (€)')
  if(k==='Materiaal')fields+=input('name','Product')+input('unit','Eenheid','text','ml')+input('qty','Beginvoorraad','number',0)+input('min','Bestelgrens','number',0)+input('unitPrice','Prijs per eenheid (€)')
  if(['Uren','Verbruik'].includes(k))fields+=select('job','Boeking',jobs())
- if(k==='Uren')fields+=input('name','Medewerker','text','Joeri')+input('start','Begin','time','09:00')+input('stop','Einde','time','10:00')+input('pause','Pauze in minuten','number',0)
+ if(k==='Uren')fields+=input('name','Medewerker','text','Joeri')+input('start','Start van het werk','time','09:00')+input('stop','Einde van het werk','time','10:00')+input('pause','Pauze in minuten','number',0)
  if(['Verbruik','Aanvulling'].includes(k))fields+=select('material','Materiaal',kind('Materiaal'))+input('qty','Aantal eenheden')
  if(k==='Campagne')fields+=input('name','Onderwerp','text','Een frisse start voor je wagen')+input('photo','Foto (https)','url','https://foamoredetailing.be/img/hero/cayenne-studio-m-optimized.webp',false)+input('url','Afspraaklink','url','https://foamoredetailing.be/') 
  d.innerHTML='<form><div class="bar"><h3>'+k+'</h3><button type="button" id="cancelbiz">Sluiten</button></div><div class="fields">'+fields+'</div><label>'+(k==='Campagne'?'E-mailtekst':'Notities')+'<textarea rows="4" name="notes">'+esc(r.notes??(k==='Campagne'?'Zin om je wagen weer te laten blinken? Ontdek onze behandelingen en plan je volgende bezoek.':''))+'</textarea></label><div class="actions"><button class="gold">Bewaren</button>'+(r.id?'<button type="button" id="removebiz">Verwijder</button>':'')+'</div><div id="previewbiz"></div></form>'
@@ -334,10 +334,27 @@ function special(r){
 }
 function edit(r){
  const x=r.status===states[3],d=$('modal'),field=(k,l,t='text')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(r[k]??(t==='date'?today():t==='number'?0:''))}" ${['date','name','service'].includes(k)?'required':''} ${t==='number'?'min="0" step="0.01" required':''}></label>`
- d.innerHTML=`<form><div class="bar"><h3>${x?'Uitgave':'Opdracht'}</h3><button type="button" id="closebiz">Sluiten</button></div><div class="fields">${field('name',x?'Omschrijving':'Klant')+field('date','Datum','date')+field('service',x?'Categorie':'Behandeling')}${x?'':`<label>Status<select name="status">${opts(states.filter(a=>a!==states[3]),r.status||states[1])}</select></label>${field('time','Uur','time')+field('car','Wagen')+field('source','Herkomst')+field('phone','Telefoon','tel')+field('email','E-mail','email')+field('price','Prijs (€)','number')+field('hours','Basisuren zonder tijdregels','number')+field('cost','Losse producten (€)','number')}`}${field('extra',x?'Bedrag (€)':'Andere kosten (€)','number')}</div><label>Notities<textarea name="notes">${esc(r.notes)}</textarea></label><div class="result"></div><div class="actions"><button class="gold">Bewaren</button>${r.id?'<button type="button" id="delbiz">Verwijder</button>':''}${x?'':'<button type="button" id="agenda">Google Agenda ↗</button><button type="button" id="repeat">Nieuwe opdracht voor klant</button>'}</div></form>`
+ d.innerHTML=`<form><div class="bar"><h3>${x?'Uitgave':'Opdracht'}</h3><button type="button" id="closebiz">Sluiten</button></div><div class="fields">${field('name',x?'Omschrijving':'Klant')+field('date','Datum','date')+(x?'':field('time','Tijdstip van de afspraak','time'))+field('service',x?'Categorie':'Behandeling')}${x?'':`<label>Status<select name="status">${opts(states.filter(a=>a!==states[3]),r.status||states[1])}</select></label>${field('car','Wagen')+field('source','Herkomst')+field('phone','Telefoon','tel')+field('email','E-mail','email')+field('price','Prijs (€)','number')+field('hours','Gewerkte uren (handmatig)','number')+field('cost','Losse producten (€)','number')}`}${field('extra',x?'Bedrag (€)':'Andere kosten (€)','number')}</div><label>Notities<textarea name="notes">${esc(r.notes)}</textarea></label><div class="result"></div><div class="actions"><button class="gold">Bewaren</button>${r.id?'<button type="button" id="delbiz">Verwijder</button>':''}${x?'':'<button type="button" id="agenda">Google Agenda ↗</button><button type="button" id="repeat">Nieuwe opdracht voor klant</button>'}</div></form>`
  d.showModal();d.scrollTop=0;$('closebiz').onclick=()=>d.close()
  const form=d.querySelector('form'),get=()=>{let a=Object.fromEntries(new FormData(form));for(const k of ['price','hours','cost','extra'])a[k]=Number(a[k]||0);if(x)a.status=states[3];return a}
- form.oninput=()=>{const a=totals({...get(),id:r.id||"new"});d.querySelector('.result').textContent=x?cash(a.extra):'Marge '+cash(margin(a))+'   ·   Per uur '+(a.hours?cash(margin(a)/a.hours):'—')}
+ const registered=round(sum(linked(r.id||'new','Uren'),a=>a.hours))
+ if(!x){
+ const hint=(name,txt)=>{
+ const el=form.elements[name]
+ el.setAttribute('aria-describedby',name+'Hint')
+ el.insertAdjacentHTML('afterend','<span class="timeHint" id="'+name+'Hint">'+txt+'</span>')
+ }
+ hint('time','Bijvoorbeeld 09:00. Dit telt niet mee als werktijd.')
+ hint('hours','Vul 5 in voor 5 uur werk. Registreer je alles via Uren? Laat dit dan op 0 staan.')
+ form.elements.hours.parentElement.insertAdjacentHTML('afterend','<div class="workTotal" aria-live="polite"></div>')
+ }
+ form.oninput=()=>{const entry=get(),a=totals({...entry,id:r.id||"new"})
+ if(!x){
+ const fmt=v=>v.toLocaleString('nl-BE')+' u'
+ const box=form.querySelector('.workTotal')
+ box.innerHTML='<strong>Totale werktijd · '+fmt(a.hours)+'</strong><br>'+fmt(entry.hours)+' handmatig + '+fmt(registered)+' via uurregistratie'+(entry.hours&&registered?'<br><b>Controleer of je dezelfde uren niet dubbel telt.</b>':'')
+ }
+ d.querySelector('.result').textContent=x?cash(a.extra):'Marge '+cash(margin(a))+'   ·   Per uur '+(a.hours?cash(margin(a)/a.hours):'—')}
  form.oninput()
  const rest=rows.filter(a=>a.id!==r.id)
  form.onsubmit=e=>{e.preventDefault();const a=get();if(!a.name.trim()||!a.service.trim())return alert('Vul beide tekstvelden in.');save([...rest,{...a,id:r.id||crypto.randomUUID()}])}

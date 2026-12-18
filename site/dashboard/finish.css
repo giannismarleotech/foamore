@@ -186,3 +186,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .googleStats .actions{display:flex;flex-wrap:wrap;gap:6px}
 .googleStats a{color:#ffdc95}
 @media(min-width:800px){.googleStats .gTotals{grid-template-columns:repeat(4,1fr)}}
+.biz #modal .timeHint{display:block;color:#cad0d9;font-size:14px;font-weight:400;line-height:1.45;margin:4px 0 10px}
+.biz #modal .workTotal{grid-column:1/-1;background:#242427;padding:12px 14px;border-left:3px solid #e8c488;font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+.workTotal strong,.workTotal b{color:#ffdc99}
