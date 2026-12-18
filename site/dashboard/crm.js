@@ -283,6 +283,12 @@ function draw(){
  strip.after(taskStrip)
  $('newTask').onclick=()=>follow({status:'Taak'})
  planner(all)
+ const schedule=document.createElement("section")
+ schedule.className="schedule"
+ schedule.setAttribute("aria-label","Mijn planning")
+ strip.before(schedule)
+ const calendar=p.querySelector(".planner")
+ schedule.append(strip,taskStrip,calendar.previousElementSibling,calendar)
  checkReminders()
  }
  const dock=document.createElement('div')
@@ -291,7 +297,8 @@ function draw(){
  dock.setAttribute('aria-label','Snelmenu')
  const moreMenu=document.createElement('dialog')
  moreMenu.id='menuSheet'
- moreMenu.innerHTML='<div class="bar"><h3>Meer</h3><button type="button">Sluiten</button></div><div class="choices"></div>'
+ moreMenu.setAttribute('aria-label','Meer onderdelen')
+ moreMenu.innerHTML='<div class="bar"><h3>Alle onderdelen</h3><button type="button">Sluiten</button></div><div class="choices"></div>'
  moreMenu.querySelector('button').onclick=()=>moreMenu.close()
  moreMenu.onclick=e=>{if(e.target===moreMenu)moreMenu.close()}
  const fast=[0,1,2,8]
@@ -299,6 +306,7 @@ function draw(){
  const b=document.createElement('button')
  b.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8"><path d="'+(icon[i]||'M3 6h18M3 12h18M3 18h18')+'"/></svg>'+({0:'Overzicht',1:'Boekingen',2:'Klanten',8:'Uren','-1':'Meer'})[i]
  if(i===tab||i===-1&&!fast.includes(tab))b.setAttribute('aria-current','page')
+ if(i===-1)b.setAttribute('aria-haspopup','dialog')
  if(i===-1)b.onclick=()=>{install.hidden=installer.hidden;moreMenu.showModal();moreMenu.scrollTop=0}
  else b.dataset.tab=i
  dock.append(b)
