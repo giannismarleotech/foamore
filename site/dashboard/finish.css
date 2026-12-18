@@ -53,3 +53,61 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .biz .board .latest :is(td,th):nth-child(6){width:7%}
 .biz .board .metric span{flex:1}
 }
+@media screen{
+#app button,#login button{font-weight:550;letter-spacing:0;border-radius:12px}
+#app .gold,#login .gold{color:#211708;background:linear-gradient(115deg,#ffe4af,#e5b967);border:1px solid #efcc89;font-weight:700}
+.biz dialog{background:#181b20;color:#fff;border:1px solid #464953}
+.biz dialog label{font-size:15px;line-height:1.55;font-weight:550;color:#f1f2f4}
+.biz dialog :is(input,textarea,select){background:#101216;border-color:#525762;min-height:48px;padding:12px}
+.biz dialog button:not(.gold):not(.chosen),.biz #expense,.biz #buttons button{background:#292d35;color:#fafafa;border:1px solid #4d525c}
+.biz dialog #removebiz{color:#ffb1ac;border-color:#a55757}
+#app button:disabled{opacity:.55}
+#app button:not(:disabled):active{filter:brightness(.85)}
+}
+@media screen and (max-width:970px){
+#app:has(.biz) header .installApp{display:none}
+#app:has(.biz) header{padding:8px 12px;gap:7px;background:#101216}
+#app:has(.biz) header :is(#home,#exit){font-size:13px;border:1px solid #3b4048;padding-inline:9px}
+.biz .desk>.bar{align-items:center;gap:12px;margin-bottom:16px}
+.biz .desk>.bar h1{font:670 clamp(21px,5.6vw,27px)/1.2 system-ui;letter-spacing:-.6px}
+.biz .desk button:not(.link){min-height:46px;font-size:15px}
+.biz .desk>.bar>.actions :is(#expense,select){font-size:16px;margin:0;padding:7px;height:46px}
+.biz .desk>.bar>.actions #expense{font-size:14px;white-space:nowrap;flex:0 0 auto}
+.biz .desk>.bar>.actions select{flex:1 1 0;width:0}
+.biz .desk>.bar>.actions #yr{max-width:110px}
+.biz .desk.board .stats button{position:relative;font-size:14px;padding:13px 10px;color:#e3e5e9;display:grid;grid-template-columns:1fr;gap:6px}
+.biz .desk.board .stats button svg{display:block;width:32px;height:32px}
+.biz .desk.board .stats button:after{content:'›';position:absolute;top:8px;right:13px;font-size:21px;color:#bbbfc8}
+.biz .desk.board .stats button:nth-child(3){display:flex;gap:14px;padding:15px;background:linear-gradient(112deg,#403220,#201e1c);border-color:#896e42}
+.biz .desk.board .stats button:nth-child(3) svg{width:44px;height:44px;padding:10px}
+.biz .desk.board .stats button:nth-child(3):after{top:calc(50% - 16px);color:#f9d996}
+.biz .desk.board .stats button strong{font-size:clamp(17px,4.9vw,22px)}
+.biz .desk.board .stats button:nth-child(3) strong{font-size:26px}
+.biz .desk.board h3{font-size:18px}
+.biz .desk .link{font-size:16px;color:#ffdc98;line-height:1.4;text-align:left}
+.biz .desk td:before{font-weight:500;color:#ccd0d8}
+.biz .desk td{line-height:1.5;font-size:15px}
+.biz .dock{padding-top:7px;background:#13161b;border-color:#343941}
+.biz .dock button{gap:4px;min-height:58px;font-size:clamp(11px,3.2vw,14px)}
+.biz .dock button svg{width:23px;height:23px}
+.biz .dock button[aria-current]{background:transparent;color:#ffe1a0}
+.biz .dock button[aria-current] svg{width:48px;height:28px;padding:3px 12px;border-radius:20px;background:#f4d294;color:#211809}
+.biz #menuSheet[open]{margin:auto auto 0;width:min(100%,520px);max-width:100%;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:90dvh}
+.biz #menuSheet .choices{grid-template-columns:1fr;gap:6px}
+.biz #menuSheet h4{font-size:14px;margin:10px 0 3px;color:#e7c68b}
+.biz #menuSheet .choices button:not([hidden]){display:flex;justify-content:flex-start;gap:13px;padding:11px 14px;font-size:16px;min-height:48px}
+.biz #menuSheet .choices button:after{content:'›';margin-left:auto;font-size:20px}
+.biz #menuSheet .choices button.chosen{color:#211809}
+.biz #menuSheet .choices button[hidden]{display:none}
+.biz #modal .bar:first-child{position:sticky;top:-16px;background:#181b20;z-index:2;padding:10px 0;border-bottom:1px solid #41454c}
+.biz #modal .gold{width:100%;min-height:50px}
+}
+@media(prefers-reduced-motion:no-preference){
+.biz #menuSheet[open]{animation:sheetIn .18s ease-out}
+@keyframes sheetIn{from{transform:translateY(18px)}}
+}
+@media screen and (max-width:970px){
+.biz .desk.board>.bar>.actions:has(#expense){display:grid;grid-template-columns:minmax(76px,.8fr) minmax(100px,1.3fr) auto;gap:6px}
+.biz .desk.board>.bar>.actions :is(#yr,#mo){width:100%;max-width:none;min-width:0;padding-inline:5px}
+.biz #menuSheet>.bar{position:sticky;top:-18px;background:#181b20;padding-block:10px;z-index:2;border-bottom:1px solid #444852;margin:0}
+}

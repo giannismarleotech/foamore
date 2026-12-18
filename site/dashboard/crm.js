@@ -117,11 +117,24 @@ function draw(){
  const b=document.createElement('button')
  b.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="'+(icon[i]||'M3 6h18M3 12h18M3 18h18')+'"/></svg>'+({0:'Overzicht',1:'Boekingen',2:'Klanten',8:'Uren','-1':'Meer'})[i]
  if(i===tab||i===-1&&!fast.includes(tab))b.setAttribute('aria-current','page')
- if(i===-1)b.onclick=()=>moreMenu.showModal()
+ if(i===-1)b.onclick=()=>{install.hidden=installer.hidden;moreMenu.showModal();moreMenu.scrollTop=0}
  else b.dataset.tab=i
  dock.append(b)
  }
- p.querySelectorAll('.rail button').forEach(b=>moreMenu.lastElementChild.append(b.cloneNode(true)))
+ const choices=moreMenu.querySelector('.choices')
+ for(const [title,ids] of [['Werkplaats',[4,9]],['Financiën',[6,3,7,11]],['Marketing en beheer',[10,12,5]]]){
+ const heading=document.createElement('h4')
+ heading.textContent=title
+ choices.append(heading)
+ for(const id of ids)choices.append(p.querySelector('.rail [data-tab="'+id+'"]').cloneNode(true))
+ }
+ const installer=document.querySelector('header .installApp')
+ const install=document.createElement('button')
+ install.textContent='App installeren'
+ install.hidden=installer.hidden
+ install.onclick=()=>{moreMenu.close();installer.click()}
+ choices.append(install)
+ 
  p.append(dock,moreMenu)
  const title=p.querySelector('h1')
  if($('add'))title.after($('add'))
