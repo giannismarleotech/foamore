@@ -189,3 +189,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .biz #modal .timeHint{display:block;color:#cad0d9;font-size:14px;font-weight:400;line-height:1.45;margin:4px 0 10px}
 .biz #modal .workTotal{grid-column:1/-1;background:#242427;padding:12px 14px;border-left:3px solid #e8c488;font-size:15px;line-height:1.55;overflow-wrap:anywhere}
 .workTotal strong,.workTotal b{color:#ffdc99}
+.biz .followStrip{display:flex;align-items:center;background:#201e19;border:1px solid #55472f;border-radius:12px;padding:8px;gap:6px;margin-bottom:14px}
+.biz .followStrip button:first-child{min-width:0;flex:1;background:none;color:#ffdb97;text-align:left;border:0;padding:5px;font-size:16px;overflow-wrap:anywhere}
+.biz #nextFollow{display:block;color:#f1f1ef;font-size:14px;font-weight:400;margin-top:3px;line-height:1.45}
+.biz .followItem{padding:18px 0;border-top:1px solid #45464a;overflow-wrap:anywhere}
+.biz .followItem strong{font-size:18px}
+.biz .followItem [data-when]{color:#ffda90;margin-top:5px}
+.biz .followItem .actions{display:flex;flex-wrap:wrap;gap:8px}
+.biz .followItem a{display:inline-flex;align-items:center;padding:10px 14px;color:#ffda90}
+.biz .follow :is(input,textarea,select){width:100%;min-width:0}
+.biz .follow>button{width:100%;margin-top:8px}
+.biz .followItem+details summary{padding:16px 0;cursor:pointer}
+@media(max-width:370px){#app .biz .desk:has(.followItem, #listbiz details)>.bar h1{font-size:20px}}
