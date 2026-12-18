@@ -20,7 +20,8 @@ if(op==='photo'){
 }
 if(op==='planning'&&['GET','HEAD'].includes(req.method)){
  const key=url.searchParams.get('key')
- if(!key||digest(key)!==await store.get('calendarHash'))return reply({},404)
+ const hash=await store.get('calendarHash')
+ if(!key||!hash||(digest(key)!==hash&&key!==digest('apple:'+hash)))return reply({},404)
  const state=await stmt("SELECT v,rev FROM studio WHERE k='crm'").first()
  const rows=state?JSON.parse(state.v):[],ids=new Set(rows.map(r=>r.id))
  const inbox=await stmt("SELECT k,v FROM studio WHERE k LIKE 'inbox/%' ORDER BY rowid DESC LIMIT 500").all()
@@ -31,15 +32,15 @@ if(op==='planning'&&['GET','HEAD'].includes(req.method)){
  const fmt=t=>new Date(t).toISOString().slice(0,19).replace(/[-:]/g,'')
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Foamore//Agenda//NL','X-WR-CALNAME:Foamoré planning','X-WR-TIMEZONE:Europe/Brussels','BEGIN:VTIMEZONE','TZID:Europe/Brussels','BEGIN:STANDARD','DTSTART:19961027T030000','RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU','TZOFFSETFROM:+0200','TZOFFSETTO:+0100','END:STANDARD','BEGIN:DAYLIGHT','DTSTART:19960331T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU','TZOFFSETFROM:+0100','TZOFFSETTO:+0200','END:DAYLIGHT','END:VTIMEZONE']
  for(const r of rows){
- if(r.done||!['Herinnering','Gepland','Aanvraag','Campagne','Afgewerkt'].includes(r.status)||!/^\d{4}-\d\d-\d\d$/.test(r.date))continue
+ if(r.done||!['Taak','Herinnering','Gepland','Aanvraag','Campagne','Afgewerkt'].includes(r.status)||!/^\d{4}-\d\d-\d\d$/.test(r.date))continue
  const timed=/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)
  const start=Date.parse(r.date+'T'+(timed?r.time:'00:00')+':00Z')
  if(!Number.isFinite(start))continue
- const title=r.status==='Herinnering'?r.action:r.status==='Gepland'?'Boeking':r.status
+ const title=['Taak','Herinnering'].includes(r.status)?r.action:r.status==='Gepland'?'Boeking':r.status
  lines.push('BEGIN:VEVENT','UID:'+digest(r.id)+'@foamoredetailing.be','SEQUENCE:'+(state?.rev||0),'DTSTAMP:'+fmt(Date.now())+'Z','CLASS:PRIVATE','SUMMARY:'+clean([title,r.name,r.status==='Gepland'?r.service:''].filter(Boolean).join(' · ')))
  if(timed){
- lines.push('DTSTART;TZID=Europe/Brussels:'+fmt(start),'DURATION:PT'+(r.status==='Herinnering'?15:Math.max(1,Math.round((r.hours||1)*60)))+'M')
- if(r.status==='Herinnering'||r.status==='Gepland')lines.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Foamore','TRIGGER:'+(r.status==='Herinnering'?'PT0S':'-PT15M'),'END:VALARM')
+ lines.push('DTSTART;TZID=Europe/Brussels:'+fmt(start),'DURATION:PT'+(['Taak','Herinnering'].includes(r.status)?15:Math.max(1,Math.round((r.hours||1)*60)))+'M')
+ if(['Taak','Herinnering'].includes(r.status)||r.status==='Gepland')lines.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Foamore','TRIGGER:'+(['Taak','Herinnering'].includes(r.status)?'PT0S':'-PT15M'),'END:VALARM')
  }else lines.push('DTSTART;VALUE=DATE:'+fmt(start).slice(0,8))
  if(!timed||r.status!=='Gepland')lines.push('TRANSP:TRANSPARENT')
  lines.push('END:VEVENT')
@@ -80,6 +81,10 @@ const key='sessions/'+digest(req.headers.get('cookie')?.match(/(?:^|; )__Host-st
 if(!(await read(key)>Date.now()))return reply({},401)
 if(op==='calendar'){
  const mode=await req.text()
+ if(mode==='apple'){
+ await stmt("INSERT OR IGNORE INTO studio(k,v) VALUES('calendarHash',?)",digest(randomUUID()+randomUUID())).run()
+ return reply({key:digest('apple:'+await store.get('calendarHash'))})
+ }
  if(mode==='stop')await store.delete('calendarHash')
  if(mode==='create'){
  const key=randomUUID()+randomUUID()

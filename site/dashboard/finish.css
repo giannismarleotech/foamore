@@ -202,3 +202,20 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .biz .followItem+details summary{padding:16px 0;cursor:pointer}
 @media(max-width:370px){#app .biz .desk:has(.followItem, #listbiz details)>.bar h1{font-size:20px}}
 .biz .agendaBox{padding:14px;background:#23252a;border-radius:10px;margin-bottom:14px;overflow-wrap:anywhere}.biz .agendaBox summary,.biz .agendaBox a{color:#ffdc94;cursor:pointer;font-weight:600}.biz .agendaBox button{margin:6px 0}.biz .agendaBox input{width:100%;min-width:0}
+.biz #nextTask{display:block;color:#f1f1ef;font-size:14px;font-weight:400;margin-top:3px;line-height:1.45}
+.biz .planner{padding:12px;background:#17191d;border-radius:12px;border:1px solid #373b42;margin-bottom:10px}
+.biz .monthNav,.biz .dayAdd{display:flex;align-items:center;gap:4px}
+.biz .monthNav h3{margin:0 auto 0 0;text-transform:capitalize;flex:1;min-width:0}
+.biz .desk .planner .monthNav button,.biz .desk .planner .dayAdd button{padding:6px;font-size:14px;min-width:32px}
+.biz .dayAdd button{flex:1}
+.biz .monthGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:12px 0;text-align:center}
+.biz .monthGrid span{color:#c1c5cb;font-size:13px}
+.biz .desk .planner .monthGrid button{position:relative;padding:0;min-height:42px;border:0;background:transparent;color:#fff;font-size:15px}
+.biz .monthGrid .today{box-shadow:inset 0 0 0 1px #eac280}
+.biz .desk .planner .monthGrid [aria-pressed=true],.biz .appleLink{background:#f2d398;color:#17191d}
+.biz .monthGrid .marked:after{content:'';position:absolute;bottom:3px;left:calc(50% - 2px);width:5px;height:5px;background:currentColor;border-radius:50%}
+.biz .planner h4{margin:12px 0;text-transform:capitalize}
+.biz .dayEvent{width:100%;display:flex;align-items:center;gap:10px;text-align:left;margin-bottom:6px}
+.biz .dayEvent span{flex:1;overflow-wrap:anywhere}
+.biz .agendaBox .appleLink{display:block;text-align:center;color:#161616;padding:13px;border-radius:10px}
+.biz .calendarSetup .appleConnect{display:block;width:100%}

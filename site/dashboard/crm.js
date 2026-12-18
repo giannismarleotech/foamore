@@ -2,7 +2,7 @@
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Brussels'})
 const cash=x=>x.toLocaleString('nl-BE',{style:'currency',currency:'EUR'}),sum=(a,f)=>a.reduce((s,r)=>s+f(r),0),cost=r=>r.cost+r.extra,margin=r=>r.price-cost(r)
-const tabs=['Dashboard','Boekingen','Klanten','Onkosten','Aanvragen','Koppelingen','Inkomsten','Winst & analyse','Uurregistratie','Voorraad & materialen','E-mailmarketing','Rapporten','Websitestatistieken','Herinneringen'],states=['Aanvraag','Gepland','Afgewerkt','Uitgave','Geannuleerd']
+const tabs=['Dashboard','Boekingen','Klanten','Onkosten','Aanvragen','Koppelingen','Inkomsten','Winst & analyse','Uurregistratie','Voorraad & materialen','E-mailmarketing','Rapporten','Websitestatistieken','Herinneringen','Taken'],states=['Aanvraag','Gepland','Afgewerkt','Uitgave','Geannuleerd']
 let mailReady=false,mailLog={},rows=[],rev,inbox=[],tab=0,year=today().slice(0,4),month='',p=$('panel')
 const opts=(a,v)=>a.map(x=>'<option '+(x===v?'selected':'')+'>'+esc(x)+'</option>').join('')
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{p.classList.toggle('biz',b.id==='business');$('tools').hidden=b.id==='business'}))
@@ -47,15 +47,16 @@ const table=(heads,lines)=>lines.length?'<div class="scroll"><table><thead><tr>'
 const tone=v=>'<b class="'+(v<0?'neg':'pos')+'">'+cash(v)+'</b>'
 const rowlink=(r,label=r.name)=>'<button class="link" data-key="'+esc(r.id)+'">'+esc(label)+'</button>'
 const months='Jan Feb Mrt Apr Mei Jun Jul Aug Sep Okt Nov Dec'.split(' ')
-const order=[0,13,1,2,4,6,3,7,8,9,10,11,12,5]
+const order=[0,14,13,1,2,4,6,3,7,8,9,10,11,12,5]
 const icon=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4','M4 21v-2a7 5 0 0 1 14 0v2 M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0','M4 5l15 15m-12 0h12V8','M3 5h18v14H3z M3 6l9 7 9-7','M8 16l8-8 M11 7l3-3a5 5 0 0 1 7 7l-3 3 M13 17l-3 3a5 5 0 1 1-7-7l3-3','M4 19L19 4M7 4h12v12','M3 18l6-8 5 4 7-10 M3 21h18','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 6v6l4 2','M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10','M3 10v5h5l12 5V4L8 10z M8 10v5l2 6H6l-2-6','M4 3h16v18H4z M8 7h8 M8 11h8 M8 15h5']
 icon[12]='M3 3v18h18M6 15l4-6 4 3 6-8'
+icon[14]='M4 4h16v16H4z M7 12l3 3 7-7'
 icon[13]='M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3z M10 21h4'
-const reminders=()=>kind('Herinnering').sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+const reminders=()=>rows.filter(r=>['Herinnering','Taak'].includes(r.status)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
 const clock=()=>new Date().toLocaleTimeString('en-GB',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit'})
 const due=r=>r.date+r.time<=today()+clock()
 const stamp=r=>(r.date===today()?'Vandaag':r.date.split('-').reverse().join('/'))+' om '+r.time
-const label=r=>r.action+' · '+r.name
+const label=r=>[r.action,r.name].filter(Boolean).join(' · ')
 const shown=new Set()
 function checkReminders(){
  if(document.hidden||$('app').hidden||!p.classList.contains('biz'))return
@@ -67,26 +68,31 @@ function checkReminders(){
  note(now.length===1?label(now[0]):now.length+' herinneringen om op te volgen')
  feedback.play('ok')
  }
+ const tasks=active.filter(r=>r.status==='Taak')
+ const taskBox=$('nextTask')
+ if(taskBox)taskBox.textContent=tasks.length?tasks.length+' open · '+label(tasks[0])+' · '+stamp(tasks[0]):'Geen open taken'
  const b=$('nextFollow')
- if(b)b.textContent=active.length?(now.length?now.length+' nu opvolgen · ':'')+label(active[0])+' · '+stamp(active[0]):'Plan een telefoontje, e-mail of ander contact'
+ const calls=active.filter(r=>r.status==='Herinnering')
+ if(b)b.textContent=calls.length?(due(calls[0])?'Nu opvolgen · ':'')+label(calls[0])+' · '+stamp(calls[0]):'Plan een telefoontje, e-mail of ander contact'
  p.querySelectorAll('[data-when]').forEach(x=>{const r=by(x.dataset.when);if(r)x.textContent=(!r.done&&due(r)?'Nu opvolgen · ':'')+stamp(r)})
 }
 setInterval(checkReminders,15000)
 document.addEventListener('visibilitychange',checkReminders)
 function follow(r={},source={}){
+ const task=r.status==='Taak',title=task?'Taak':'Herinnering'
  const d=$('modal')
  const clients=group([...kind('Klant'),...rows.filter(x=>states.includes(x.status)&&x.status!=='Uitgave'),...inbox],x=>x.name+'|'+(x.phone||'')).map(([,a])=>a[0])
- d.innerHTML=`<form class="follow"><div class="bar"><h3>Herinnering</h3><button type="button" id="cancelFollow">Sluiten</button></div>
+ d.innerHTML=`<form class="follow"><div class="bar"><h3>${title}</h3><button type="button" id="cancelFollow">Sluiten</button></div>
  <label>Bestaande klant<select name="contact"><option value="">Zelf invullen</option>${clients.map((c,i)=>'<option value="'+i+'">'+esc(c.name)+' '+esc(c.phone)+'</option>').join('')}</select></label>
- <label>Naam<input name="name" required maxlength="100" value="${esc(r.name||source.name)}"></label>
+ <label>${task?"Klant (optioneel)":"Naam"}<input name="name" ${task?"":"required"} maxlength="100" value="${esc(r.name||source.name)}"></label>
  <label>Telefoon<input type="tel" name="phone" value="${esc(r.phone||source.phone)}"></label>
  <label>E-mail<input type="email" name="email" value="${esc(r.email||source.email)}"></label>
- <label>Wat wil je doen?<select name="actionType">${opts(['Bellen','E-mailen','Bericht sturen','Offerte opvolgen','Ander contact'],r.action)}</select></label>
+ ${task?'<label>Taak<input name="actionType" maxlength="140" placeholder="Bijv. coating bestellen" required value="'+esc(r.action)+'"></label>':'<label>Wat wil je doen?<select name="actionType">'+opts(['Bellen','E-mailen','Bericht sturen','Offerte opvolgen','Ander contact'],r.action)+'</select></label>'}
  <label>Datum<input name="date" type="date" required value="${esc(r.date||today())}"></label>
  <label>Tijdstip in België<input name="time" type="time" required value="${esc(r.time||'')}"></label>
  <label>Waarover?<textarea name="notes" rows="2" placeholder="Bijvoorbeeld prijs voor coating bespreken">${esc(r.notes)}</textarea></label>
- <p>Na het bewaren kun je de herinnering in je agenda zetten voor een melding als de app gesloten is.</p>
- <button class="gold">Herinnering bewaren</button>${r.id?'<button type="button" id="deleteFollow">Verwijderen</button>':''}</form>`
+ <p>Via het Apple-abonnement verschijnt dit in je agenda zodra die vernieuwt.</p>
+ <button class="gold">${title} bewaren</button>${r.id?'<button type="button" id="deleteFollow">Verwijderen</button>':''}</form>`
  const f=d.querySelector('form')
  $('cancelFollow').onclick=()=>d.close()
  f.elements.contact.onchange=e=>{const c=clients[e.target.value];for(const k of ['name','phone','email'])f.elements[k].value=c?.[k]||''}
@@ -94,10 +100,10 @@ function follow(r={},source={}){
  f.onsubmit=e=>{
  e.preventDefault()
  const {name,phone,email,date,time,notes,actionType}=Object.fromEntries(new FormData(f))
- if(!name.trim())return alert('Vul de naam in.')
- const a={id:r.id||crypto.randomUUID(),status:'Herinnering',name:name.trim(),phone,email,date,time,notes,action:actionType,price:0,hours:0,cost:0,extra:0}
+ if(!task&&!name.trim()||!actionType.trim())return alert('Vul de verplichte velden in.')
+ const a={id:r.id||crypto.randomUUID(),status:title,name:name.trim(),phone,email,date,time,notes,action:actionType,price:0,hours:0,cost:0,extra:0}
  shown.delete(a.id+date+time)
- save([...rows.filter(x=>x.id!==a.id),a],()=>{tab=13})
+ save([...rows.filter(x=>x.id!==a.id),a],()=>{selectedDay=date;tab=task?14:13})
  }
  d.showModal();d.scrollTop=0
 }
@@ -114,12 +120,30 @@ function calendar(r,google){
 function agendaBox(root){
  const box=document.createElement('details')
  box.className='agendaBox'
- box.innerHTML='<summary>Agenda koppelen · Google / Apple</summary><p>Eenmalig abonneren voor boekingen, afgewerkte opdrachten, open herinneringen, aanvragen en campagnes. Zonder tijdstip komen ze bovenaan de dag. Een boeking zonder duur reserveert één uur.</p><p>Alleen lezen. Pas je planning aan in de CRM. Je agenda bepaalt wanneer ze vernieuwt en welke meldingen je krijgt. Zet meldingen daar aan. Voeg dezelfde afspraak niet nog eens apart toe.</p><p>Iedereen met de privélink ziet namen, behandelingen en tijdstippen. Deel hem niet.</p><div class="calendarSetup"></div>'
+ box.innerHTML='<summary>Koppel Apple Agenda</summary><p>Eenmalig abonneren voor boekingen, afgewerkte opdrachten, open taken en herinneringen, aanvragen en campagnes. Zonder tijdstip komen ze bovenaan de dag. Een boeking zonder duur reserveert één uur.</p><p>Alleen lezen. Pas je planning aan in de CRM. Je agenda bepaalt wanneer ze vernieuwt en welke meldingen je krijgt. Zet meldingen daar aan. Voeg dezelfde afspraak niet nog eens apart toe.</p><p>Iedereen met de privélink ziet namen, behandelingen en tijdstippen. Deel hem niet.</p><div class="calendarSetup"></div>'
  root.prepend(box)
  const setup=box.lastChild
  function paint(active){
- setup.innerHTML=active?'<b>Privélink actief</b><p>Bij vernieuwen vervalt je vorige link.</p><button>Link vernieuwen</button> <button>Link intrekken</button>':'<button class="gold">Privélink aanmaken</button>'
+ setup.innerHTML=active?'<b>Privélink actief</b><p>Al geabonneerd? Je hoeft niets meer te doen. Vernieuwen maakt alle bestaande links ongeldig.</p><button>Link vernieuwen</button> <button>Link intrekken</button>':'<button>Andere agenda koppelen</button>'
  const [create,stop]=setup.querySelectorAll('button')
+ const apple=document.createElement('button')
+ apple.textContent='Verbind met Apple Agenda'
+ apple.className='gold appleConnect'
+ setup.prepend(apple)
+ apple.onclick=async()=>{
+ apple.disabled=true
+ try{
+ const {key}=await call('calendar','apple')
+ paint(true)
+ const link=document.createElement('a')
+ link.className='appleLink'
+ link.href='webcal://'+location.host+'/api/cms?op=planning&key='+key
+ link.textContent='Open Apple Agenda ↗'
+ setup.prepend(link)
+ setup.querySelector('.appleConnect').remove()
+ link.insertAdjacentHTML('afterend','<p>Tik op de knop hierboven en bevestig het abonnement op je iPhone. Controleer of meldingen aanstaan.</p>')
+ }finally{apple.disabled=false}
+ }
  if(stop)stop.onclick=async()=>{if(confirm('Alle agenda-abonnementen stoppen? Verwijder de agenda ook op je toestel.')){await call('calendar','stop');paint(false)}}
  create.onclick=async()=>{
  if(active&&!confirm('Oude link ongeldig maken? Voeg de nieuwe link daarna opnieuw toe in je agenda.'))return
@@ -140,14 +164,14 @@ function agendaBox(root){
  box.ontoggle=async()=>{if(box.open&&!setup.children.length){setup.textContent='Controleren…';paint((await call('calendar','status')).active)}}
 }
 function followList(root){
- const all=reminders(),open=all.filter(r=>!r.done),past=all.filter(r=>r.done)
+ const all=reminders().filter(r=>r.status===(tab===14?'Taak':'Herinnering')),open=all.filter(r=>!r.done),past=all.filter(r=>r.done)
  function item(r){
  const tel=(r.phone||'').replace(/[^+0-9]/g,'')
  return `<section class="followItem"><strong>${esc(label(r))}</strong><div data-when="${esc(r.id)}"></div><p>${esc(r.notes)}</p><div class="actions">
  ${!r.done?((tel?'<a href="tel:'+tel+'">Bel nu</a>':'')+(r.email?'<a href="mailto:'+encodeURIComponent(r.email)+'">Mail</a>':'')+'<button data-op="google">Google Agenda</button><button data-op="ics">Apple Agenda (.ics)</button>'):''}
  <button data-op="edit">Bewerken</button><button class="gold" data-op="finish">${r.done?'Heropenen':'Afgehandeld'}</button></div></section>`
  }
- root.innerHTML='<p>App gesloten? Bewaar de afspraak ook in je agenda en controleer de melding. Latere wijzigingen pas je in beide aan.</p>'+(open.map(item).join('')||'<p>Geen open herinneringen. Kies + Herinnering om iemand op te volgen.</p>')+'<details><summary>Afgehandeld ('+past.length+')</summary>'+past.map(item).join('')+'</details>'
+ root.innerHTML='<p>Apple Agenda gekoppeld? Je planning wordt bijgewerkt bij de volgende verversing. Voeg afspraken dan niet apart toe.</p>'+(open.map(item).join('')||'<p>Alles opgevolgd. Tik op + Nieuw om iets te plannen.</p>')+'<details><summary>Afgehandeld ('+past.length+')</summary>'+past.map(item).join('')+'</details>'
  root.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{
  const r=by(b.closest('section').querySelector('[data-when]').dataset.when)
  if(b.dataset.op==='edit')return follow(r)
@@ -157,6 +181,44 @@ function followList(root){
  checkReminders()
 }
 
+let selectedDay=''
+function planner(all){
+ const el=document.createElement('section')
+ el.className='planner'
+ p.querySelector('.stats').before(el)
+ const items=all.filter(r=>!r.done&&['Taak','Herinnering','Gepland','Afgewerkt','Aanvraag','Campagne'].includes(r.status))
+ const iso=d=>d.toISOString().slice(0,10)
+ const pretty=(d,options)=>d.toLocaleDateString('nl-BE',{timeZone:'UTC',...options})
+ const key=r=>r.date+'T'+(r.time||'00:00')
+ function render(){
+ const day=selectedDay||today(),d=new Date(day+'T12:00Z'),m=d.getUTCMonth(),y=d.getUTCFullYear()
+ const date=i=>new Date(Date.UTC(y,m,i))
+ const list=items.filter(r=>r.date===day).sort((a,b)=>key(a).localeCompare(key(b)))
+ const cells=Array.from({length:new Date(Date.UTC(y,m+1,0)).getUTCDate()},(_,j)=>{
+ const s=iso(date(j+1)),count=items.filter(r=>r.date===s).length
+ return '<button data-day="'+s+'" aria-label="'+s+', '+count+' gepland" aria-pressed="'+(s===day)+'" class="'+(s===today()?'today ':'')+(count?'marked':'')+'">'+(j+1)+'</button>'
+ })
+ el.innerHTML='<div class="monthNav"><h3>'+pretty(d,{month:'long',year:'numeric'})+'</h3><button data-m="-1" aria-label="Vorige maand">‹</button><button id="nowDay">Vandaag</button><button data-m="1" aria-label="Volgende maand">›</button></div><div class="monthGrid">'+['Ma','Di','Wo','Do','Vr','Za','Zo'].map(x=>'<span>'+x+'</span>').join('')+'<i></i>'.repeat((date(1).getUTCDay()+6)%7)+cells.join('')+'</div><h4>'+pretty(d,{weekday:'long',day:'numeric',month:'long'})+'</h4>'+(list.map((r,j)=>'<button class="dayEvent" data-event="'+j+'"><b>'+esc(r.time||'Dag')+'</b><span>'+esc(['Herinnering','Taak'].includes(r.status)?label(r):[r.status,r.name,r.service].filter(Boolean).join(' · '))+'</span> ›</button>').join('')||'<p>Niets gepland</p>')+'<div class="dayAdd"><button>+ Taak</button><button>+ Bellen</button><button>+ Boeking</button></div>'
+ const choose=s=>{selectedDay=s;render()}
+ el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>choose(b.dataset.day))
+ el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>choose(iso(new Date(Date.UTC(y,m+Number(b.dataset.m),1)))))
+ $('nowDay').onclick=()=>choose(today())
+ el.querySelectorAll('[data-event]').forEach(b=>b.onclick=()=>{
+ const r=list[+b.dataset.event]
+ if(['Taak','Herinnering'].includes(r.status))follow(r)
+ else if(r.status==='Campagne')special(r)
+ else edit(r)
+ })
+ const [task,callClient,booking]=el.querySelectorAll('.dayAdd button')
+ task.onclick=()=>follow({status:'Taak',date:day})
+ callClient.onclick=()=>follow({date:day})
+ booking.onclick=()=>edit({status:'Gepland',date:day})
+ }
+ render()
+ const footer=document.createElement('div')
+ el.before(footer)
+ agendaBox(footer)
+}
 function draw(){
  const all=[...rows,...inbox.filter(x=>!by(x.id))].sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||'')))
  const inPeriod=r=>r.date.startsWith(year+(month?'-'+month:''))
@@ -170,13 +232,13 @@ function draw(){
  const stats='<div class="stats">'+[['Inkomsten',cash(sales)],['Onkosten',cash(out)],['Resultaat',cash(net)],['Gewerkte uren',hours+' u'],['Afgewerkt',done.length]].map(([k,v])=>'<article>'+k+'<strong>'+v+'</strong></article>').join('')+'</div>'
  const charts=`<div class="split"><article class="chartbox"><div class="bar"><h3>Jaarverloop · ${year}</h3><span style="color:#dab879">● Inkomsten　<span class="pos">● Kosten</span></span></div><div class="plot">${bars.map((a,i)=>`<div title="${cash(a.sales)} / ${cash(a.out)}">${[a.sales,a.out].map(v=>`<i style="height:${100*v/max}%"></i>`).join('')}<span>${months[i]}</span></div>`).join('')}</div></article>
  <article><h3>Omzet per behandeling</h3>${services.map(([k,a])=>`<div class="bar compact">${esc(k)}<b>${cash(a.sales)}</b></div><div class="track"><div style="width:${100*a.sales/(sales||1)}%"></div></div>`).join('')||'<p>Nog geen afgewerkte opdrachten.</p>'}</article></div>`
- const tools=['Boeking','Boeking','Klant','Uitgave','Aanvraag','','Inkomst','Boeking','Uren','Materiaal','Campagne','Boeking','','Herinnering']
- const dated=![2,4,5,9,10,13].includes(tab)
+ const tools=['Boeking','Boeking','Klant','Uitgave','Aanvraag','','Inkomst','Boeking','Uren','Materiaal','Campagne','Boeking','','Herinnering','Taak']
+ const dated=![2,4,5,9,10,13,14].includes(tab)
  p.innerHTML=`<div class="rail"><small>FOAMORÉ　/　HQ</small>${order.map(i=>`<button data-tab="${i}" class="${i===tab?'chosen':''}"><span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="${icon[i]}"/></svg></span>${tabs[i]}${i===4?' · '+pending.length:''}</button>`).join('')}<img src="/img/hero/cayenne-studio-m-optimized.webp" alt=""></div>
  <div class="desk"><div class="bar"><h1>${tabs[tab]}</h1><div class="actions">${dated?`<select aria-label="Jaar" id="yr">${opts([...new Set([year,today().slice(0,4),...all.map(r=>r.date.slice(0,4))])].sort(),year)}</select><select id="mo" aria-label="Maand"><option value="">Heel jaar</option>${months.map((m,i)=>{const v=String(i+1).padStart(2,'0');return '<option value="'+v+'" '+(month===v?'selected':'')+'>'+m+'</option>'}).join('')}</select>`:''}
  ${tab===0?'<button id="expense">+ Uitgave</button>':''}${tools[tab]?'<button class="gold" id="add">+ '+tools[tab]+'</button>':''}</div></div>
  ${[0,7,11].includes(tab)?stats+`<p class="muted">Marge ${pct}　·　${rate} per uur　·　Vóór eigen loon en belastingen. Alleen afgewerkte boekingen en losse inkomsten en kosten.</p>`+charts:''}
- <article><div class="bar"><h3>${['Recente opdrachten','Planning & historiek','Klantenbestand','Losse uitgaven','Open aanvragen','Leads importeren','Omzet & overige inkomsten','Per behandeling','Uren per werkdag','Producten','Campagnes','Maandrapporten · '+year,'Eigen meting · Cloudflare','Op te volgen'][tab]}</h3><div class="actions" id="buttons"></div></div><div id="listbiz"></div></article><div id="morebiz"></div><dialog id="modal"></dialog></div>`
+ <article><div class="bar"><h3>${['Recente opdrachten','Planning & historiek','Klantenbestand','Losse uitgaven','Open aanvragen','Leads importeren','Omzet & overige inkomsten','Per behandeling','Uren per werkdag','Producten','Campagnes','Maandrapporten · '+year,'Eigen meting · Cloudflare','Op te volgen','Takenlijst'][tab]}</h3><div class="actions" id="buttons"></div></div><div id="listbiz"></div></article><div id="morebiz"></div><dialog id="modal"></dialog></div>`
  if(tab===0){
  const desk=p.querySelector('.desk')
  desk.classList.add('board')
@@ -216,6 +278,11 @@ function draw(){
  strip.innerHTML='<button data-tab="13">Herinneringen ›<span id="nextFollow"></span></button><button class="gold" id="newFollow" aria-label="Nieuwe herinnering">+ Nieuw</button>'
  p.querySelector('.stats').before(strip)
  $('newFollow').onclick=()=>follow()
+ const taskStrip=strip.cloneNode(false)
+ taskStrip.innerHTML='<button data-tab="14">Taken ›<span id="nextTask"></span></button><button class="gold" id="newTask">+ Taak</button>'
+ strip.after(taskStrip)
+ $('newTask').onclick=()=>follow({status:'Taak'})
+ planner(all)
  checkReminders()
  }
  const dock=document.createElement('div')
@@ -237,7 +304,7 @@ function draw(){
  dock.append(b)
  }
  const choices=moreMenu.querySelector('.choices')
- for(const [title,ids] of [['Werkplaats',[13,4,9]],['Financiën',[6,3,7,11]],['Marketing en beheer',[10,12,5]]]){
+ for(const [title,ids] of [['Werkplaats',[14,13,4,9]],['Financiën',[6,3,7,11]],['Marketing en beheer',[10,12,5]]]){
  const heading=document.createElement('h4')
  heading.textContent=title
  choices.append(heading)
@@ -285,7 +352,7 @@ function draw(){
  function openRow(r){types.includes(r.status)?special(r):edit(r)}
  const root=$('listbiz'),more=$('morebiz'),btn=(l,fn)=>{const b=document.createElement('button');b.textContent=l;b.onclick=fn;$('buttons').append(b)}
  function wire(){p.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>openRow(all.find(r=>r.id===b.dataset.key)))}
- if(tab===13){$('add').textContent='+ Nieuw';$('add').onclick=()=>follow();followList(root);agendaBox(root);return}
+ if(tab===13||tab===14){$('add').textContent='+ Nieuw';$('add').onclick=()=>follow(tab===14?{status:'Taak'}:{});followList(root);agendaBox(root);return}
  if(tab===12){
  const filters=$('yr').closest('.actions')
  root.before(filters)
@@ -419,6 +486,7 @@ function special(r){
  const f=d.querySelector('form'),get=()=>({...r,...Object.fromEntries(new FormData(f))}),rest=rows.filter(a=>a.id!==r.id)
  if(r.id)$('removebiz').onclick=()=>{if(confirm('Verwijderen?'))save(rest)}
  function action(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;f.querySelector('.actions').append(b)}
+ if(k==='Klant'&&r.id)action('+ Taak',()=>{d.close();follow({status:'Taak'},r)})
  if(k==='Klant'&&r.id)action('+ Herinnering',()=>{d.close();follow({},r)})
  if(k==='Klant'&&r.id)action('+ Boeking',()=>{d.close();edit({name:r.name,email:r.email,phone:r.phone,car:r.car,status:'Gepland'})})
  if(k==='Campagne'){
