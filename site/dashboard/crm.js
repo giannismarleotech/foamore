@@ -162,7 +162,7 @@ function draw(){
  }
  }
  }
- p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;draw();p.querySelector('.desk').scrollTop=0;scrollTo(0,0)})
+ p.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const direction=+b.dataset.tab<tab?'back':'next';tab=+b.dataset.tab;draw();p.querySelector('.desk').dataset.slide=direction;p.querySelector('.desk').scrollTop=0;scrollTo(0,0)})
  if(dated){$('yr').onchange=e=>{year=e.target.value;draw()};$('mo').onchange=e=>{month=e.target.value;draw()}}
  if($('expense'))$('expense').onclick=()=>edit({status:'Uitgave'})
  if($('add'))$('add').onclick=()=>openRow({status:tools[tab]==='Boeking'?'Gepland':tools[tab]})

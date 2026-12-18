@@ -151,3 +151,27 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #app .biz #menuSheet h4{margin:18px 0 6px}
 #app .biz #menuSheet .choices button:active{background:#34383e}
 }
+#app .biz .soundControls button{width:100%;margin:0;min-height:46px}
+#app .biz #menuSheet .testSound:after{content:'♫';color:#efce90}
+#app .biz .soundControls small{display:block;letter-spacing:0;font:14px/1.45 system-ui;color:#d9dce2;white-space:normal;padding:5px 0}
+#app .biz .soundControls small:empty{display:none}
+@media (prefers-reduced-motion:no-preference){
+ .biz .desk[data-slide]{--offset:14px}
+ .biz .desk[data-slide=back]{--offset:-14px}
+ .biz .desk[data-slide]>:not(dialog){animation:pageIn .23s cubic-bezier(.2,.8,.2,1) backwards}
+ .biz .desk[data-slide]>.panels{animation-delay:45ms}
+ .biz .desk .wheel{animation:ringIn .46s cubic-bezier(.23,.9,.28,1)}
+ .biz .desk .wheel>div{animation:centerIn .46s cubic-bezier(.23,.9,.28,1)}
+ #app .biz dialog[open]:not(#menuSheet){animation:modalIn .22s ease-out}
+ #app .biz dialog[open]::backdrop{animation:dimIn .2s ease-out}
+ #app .biz .dock [aria-current] svg{animation:selectIn .3s ease-out}
+ #app .biz button{transition:scale .15s ease,background-color .15s,color .15s}
+ #app .biz button:active{scale:.965}
+ #msg:not([hidden]),.biz tr.expanded .secondary{animation:sheetIn .2s ease-out}
+ @keyframes pageIn{from{translate:var(--offset) 0;opacity:.65}}
+ @keyframes modalIn{from{translate:0 24px;opacity:.75}}
+ @keyframes dimIn{from{opacity:0}}
+ @keyframes ringIn{from{rotate:-28deg;scale:.92}}
+ @keyframes centerIn{from{rotate:28deg}}
+ @keyframes selectIn{0%{scale:.86}55%{scale:1.13}}
+}
