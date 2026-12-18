@@ -69,7 +69,7 @@ function draw(){
  <div class="desk"><div class="bar"><h1>${tabs[tab]}</h1><div class="actions">${dated?`<select aria-label="Jaar" id="yr">${opts([...new Set([year,today().slice(0,4),...all.map(r=>r.date.slice(0,4))])].sort(),year)}</select><select id="mo" aria-label="Maand"><option value="">Heel jaar</option>${months.map((m,i)=>{const v=String(i+1).padStart(2,'0');return '<option value="'+v+'" '+(month===v?'selected':'')+'>'+m+'</option>'}).join('')}</select>`:''}
  ${tab===0?'<button id="expense">+ Uitgave</button>':''}${tools[tab]?'<button class="gold" id="add">+ '+tools[tab]+'</button>':''}</div></div>
  ${[0,7,11].includes(tab)?stats+`<p class="muted">Marge ${pct}　·　${rate} per uur　·　Vóór eigen loon en belastingen. Alleen afgewerkte boekingen en losse inkomsten en kosten.</p>`+charts:''}
- <article><div class="bar"><h3>${['Recente opdrachten','Planning & historiek','Klantenbestand','Losse uitgaven','Open aanvragen','Leads importeren','Omzet & overige inkomsten','Per behandeling','Uren per werkdag','Producten','Campagnes','Maandrapporten · '+year,'Websiteactiviteit'][tab]}</h3><div class="actions" id="buttons"></div></div><div id="listbiz"></div></article><div id="morebiz"></div><dialog id="modal"></dialog></div>`
+ <article><div class="bar"><h3>${['Recente opdrachten','Planning & historiek','Klantenbestand','Losse uitgaven','Open aanvragen','Leads importeren','Omzet & overige inkomsten','Per behandeling','Uren per werkdag','Producten','Campagnes','Maandrapporten · '+year,'Eigen meting · Cloudflare'][tab]}</h3><div class="actions" id="buttons"></div></div><div id="listbiz"></div></article><div id="morebiz"></div><dialog id="modal"></dialog></div>`
  if(tab===0){
  const desk=p.querySelector('.desk')
  desk.classList.add('board')
@@ -171,10 +171,38 @@ function draw(){
  const root=$('listbiz'),more=$('morebiz'),btn=(l,fn)=>{const b=document.createElement('button');b.textContent=l;b.onclick=fn;$('buttons').append(b)}
  function wire(){p.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>openRow(all.find(r=>r.id===b.dataset.key)))}
  if(tab===12){
+ const filters=$('yr').closest('.actions')
+ root.before(filters)
  const token=year+(month?'-'+month:'')
  root.textContent='Statistieken ophalen…'
- call('analytics',token).then(({hits,inquiries})=>{
+ call('analytics',token).then(({hits,inquiries,google})=>{
  if(!root.isConnected)return
+ if(google){
+ const panel=document.createElement('article')
+ panel.className='googleStats'
+ root.closest('article').before(panel)
+ panel.innerHTML='<h3>Google Search Console</h3><p>foamoredetailing.be · Web · tot 16 december 2026</p><div class="ranges"></div><div class="figures"></div>'
+ const ranges=panel.querySelector('.ranges')
+ function showGoogle(i){
+ const [,date,clicks,views,ctr,rank,devices]=google.periods[i]
+ const totals=[['Klikken',clicks],['Vertoningen',views.toLocaleString('nl-BE')],['Klikratio',ctr],['Gem. positie',rank]]
+ const section=(name,h,data)=>[name,[h,'Klikken','Vertoningen'],data]
+ const blocks=[section('Apparaten','Apparaat',devices.map((a,j)=>[['Mobiel','Desktop','Tablet'][j],...a]))]
+ if(i===0)blocks.push(section('Top 10 zoekopdrachten','Zoekopdracht',google.queries),section('Top 10 pagina’s','Pagina',google.pages),section('Top 10 landen','Land',google.countries))
+ if(i===2)blocks.push(section('Per dag','Datum',google.days.slice(0,7).map(([d,...a])=>[d+' dec',...a])))
+ const profile=['Google Bedrijfsprofiel · november 2026',['Activiteit','Aantal','T.o.v. okt.'],google.profile]
+ const format=([name,h,data])=>'<details><summary>'+esc(name)+'</summary>'+table(h,data.map(a=>a.map(esc)))+'</details>'
+ const target=panel.querySelector('.figures')
+ target.innerHTML='<p>'+esc(date)+'</p><div class="gTotals">'+totals.map(([k,v])=>'<div>'+k+'<strong>'+esc(v)+'</strong></div>').join('')+'</div><p>'+Math.round(devices[0][0]*100/clicks)+'% van de klikken via mobiel</p><div class="track"><div style="width:'+devices[0][0]*100/clicks+'%"></div></div>'+blocks.map(format).join('')+format(profile)+'<p>Momentopname van 18 december. Klikken zijn geen unieke bezoekers. Het bedrijfsprofiel heeft een eigen maandrapport.</p><div class="actions"><button>Google PDF</button><button>Google CSV</button></div><p><a target="_blank" rel="noopener" href="https://search.google.com/search-console/performance/search-analytics?resource_id=https%3A%2F%2Ffoamoredetailing.be%2F">Open Search Console ↗</a></p>'
+ const [pdf,exportCsv]=target.querySelectorAll('button')
+ pdf.onclick=()=>reportPDF('Google Search Console',date,totals,[...blocks,profile])
+ exportCsv.onclick=()=>csv('Google-'+clicks,[['Google Search Console',date],...totals,...[...blocks,profile].flatMap(([name,h,a])=>[[name],h,...a])])
+ Array.from(ranges.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+ cards()
+ }
+ google.periods.forEach(([label],i)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>showGoogle(i);ranges.append(b)})
+ showGoogle(0)
+ }
  const pages=new Map(),sources=new Map(),events={view:0,mail:0,tel:0,whatsapp:0}
  for(const {category,n} of hits){
  const [event,page,source]=category.split('/')
@@ -185,7 +213,7 @@ function draw(){
  }
  }
  const sorted=m=>[...m].sort((a,b)=>b[1]-a[1]).map(([s,n])=>[esc(s),n])
- root.innerHTML='<p>Cloudflare-site · '+token+' · gemeten vanaf de installatie. Weergaven zijn geen unieke bezoekers. Herkomst volgt de verwijzende website per pagina.</p>'+table(['Activiteit','Aantal'],[...(hits.length?[['Paginaweergaven',events.view],['WhatsApp-klikken',events.whatsapp],['Telefoonklikken',events.tel],['E-mailklikken',events.mail]]:[]),['Webaanvragen',inquiries]])
+ root.innerHTML='<p>Cloudflare-site (pages.dev) · '+token+' · gemeten vanaf de installatie. Weergaven zijn geen unieke bezoekers. Herkomst volgt de verwijzende website per pagina.</p>'+table(['Activiteit','Aantal'],[...(hits.length?[['Paginaweergaven',events.view],['WhatsApp-klikken',events.whatsapp],['Telefoonklikken',events.tel],['E-mailklikken',events.mail]]:[]),['Webaanvragen',inquiries]])
  more.innerHTML=hits.length?'<div class="split"><article><h3>Websiteonderdelen</h3>'+table(['Onderdeel','Weergaven'],sorted(pages))+'</article><article><h3>Herkomst</h3>'+table(['Bron','Weergaven'],sorted(sources))+'</article></div>':'<p>Voor deze periode zijn nog geen paginaweergaven of klikken gemeten.</p>'
  cards()
  }).catch(()=>{root.textContent='Ophalen mislukt. Open dit onderdeel opnieuw.'})
@@ -228,8 +256,10 @@ function draw(){
  })
  }
  if(tab===11||tab===7){
-
- more.innerHTML='<article><h3>Kostenverdeling · geselecteerde periode</h3>'+table(['Soort','Bedrag'],[['Producten en verbruik',cash(sum(done,r=>r.cost))],['Andere opdrachtkosten',cash(sum(done,r=>r.extra))],['Losse onkosten',cash(sum(period.filter(r=>r.status==='Uitgave'),cost))],['Resultaat',tone(net)]])+'</article>'
+ const selected=work.filter(inPeriod),planned=selected.filter(r=>r.status==='Gepland')
+ const customers=group(done,r=>email(r)||r.phone||r.name.toLowerCase())
+ const info=[['Gemiddelde opdracht',done.length?cash(calc(done).sales/done.length):'—'],['Gemiddelde duur',done.length?round(calc(done).hours/done.length)+' u':'—'],['Klanten met afgewerkte opdracht',customers.length],['Daarvan meerdere opdrachten',customers.filter(([,a])=>a.length>1).length],['Gepland',planned.length],['Waarde geplande opdrachten',cash(sum(planned,r=>r.price))],['Open aanvragen',selected.filter(r=>r.status==='Aanvraag').length],['Geannuleerd',selected.filter(r=>r.status==='Geannuleerd').length]]
+ more.innerHTML='<article><h3>Opdrachten in deze periode</h3>'+table(['Kengetal','Waarde'],info)+table(['Herkomst','Opdrachten','Omzet afgewerkt'],group(selected,r=>r.source||'Onbekend').map(([k,a])=>[esc(k),a.length,cash(sum(a.filter(r=>r.status==='Afgewerkt'),r=>r.price))]))+'</article>'+'<article><h3>Kostenverdeling · geselecteerde periode</h3>'+table(['Soort','Bedrag'],[['Producten en verbruik',cash(sum(done,r=>r.cost))],['Andere opdrachtkosten',cash(sum(done,r=>r.extra))],['Losse onkosten',cash(sum(period.filter(r=>r.status==='Uitgave'),cost))],['Resultaat',tone(net)]])+'</article>'
  }
  const search=document.createElement('input');search.type='search';search.setAttribute('aria-label','Zoek in dit overzicht');search.placeholder='Zoeken…';if(![0,7,11].includes(tab))$('buttons').prepend(search)
  if(tab!==0)btn('CSV ↓',()=>csv(tabs[tab],Array.from(root.querySelectorAll('tr'),tr=>Array.from(tr.cells).filter(c=>!c.classList.contains('expand')).map(c=>c.textContent))))

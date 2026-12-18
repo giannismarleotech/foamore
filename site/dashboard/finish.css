@@ -175,3 +175,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
  @keyframes centerIn{from{rotate:28deg}}
  @keyframes selectIn{0%{scale:.86}55%{scale:1.13}}
 }
+.biz .googleStats{min-width:0;margin-bottom:16px}
+.googleStats .ranges,.googleStats .gTotals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.biz .googleStats .ranges button{padding:8px 2px;font-size:14px;color:#fafafa;background:#30343b}
+.biz .googleStats button[aria-pressed=true]{color:#181610;background:#f2d398}
+.googleStats .gTotals{grid-template-columns:repeat(2,minmax(0,1fr));background:#101216;border-radius:12px;padding:12px;gap:14px;color:#ced1d6;font-size:14px}
+.googleStats strong{display:block;color:white;font-size:25px}
+.googleStats summary{cursor:pointer;padding:15px 0;border-bottom:1px solid #444;color:#ffdea6;font-weight:600;overflow-wrap:anywhere}
+.googleStats details{min-width:0}
+.googleStats .actions{display:flex;flex-wrap:wrap;gap:6px}
+.googleStats a{color:#ffdc95}
+@media(min-width:800px){.googleStats .gTotals{grid-template-columns:repeat(4,1fr)}}

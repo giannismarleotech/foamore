@@ -53,7 +53,8 @@ if(op==='analytics'){
  if(!/^\d{4}(-\d{2})?$/.test(period))return reply({},400)
  const hits=await stmt("SELECT substr(k,18) AS category, SUM(CAST(v AS INTEGER)) AS n FROM studio WHERE k GLOB ? GROUP BY category",'stats/'+period+'*').all()
  const inquiries=await stmt("SELECT COUNT(*) AS n FROM studio WHERE k GLOB 'inbox/*' AND json_extract(v,'$.date') GLOB ?",period+'*').first()
- return reply({hits:hits.results,inquiries:inquiries.n})
+ const report=await stmt("SELECT v FROM studio WHERE k GLOB 'reports/google/*' ORDER BY k DESC LIMIT 1").first()
+ return reply({hits:hits.results,inquiries:inquiries.n,google:report?JSON.parse(report.v):null})
 }
 if(op==='campaign'){
  if(!env.BREVO_API_KEY||!env.BREVO_SENDER||!Number(env.BREVO_FOLDER))return reply({error:'Brevo is nog niet ingesteld.'},503)

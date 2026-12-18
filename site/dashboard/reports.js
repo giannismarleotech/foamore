@@ -39,7 +39,7 @@ async function reportPDF(title,period,stats,sections){
  text(title,14,23,17,true,'#ffffff')
  text(period,196,22,10,false,'#ffffff','right')
  doc.setDrawColor('#dfc48f').line(14,278,196,278)
- text('Intern overzicht   ·   Resultaat vóór eigen loon en belastingen',14,285,8,false,'#646465')
+ text(title==='Google Search Console'?'Google Search Console en Bedrijfsprofiel · 18 december 2026':'Intern overzicht   ·   Resultaat vóór eigen loon en belastingen',14,285,8,false,'#646465')
  text(n+' / '+count,196,285,9,true,'#565658','right')
  }
  doc.save('Foamore-'+title.replace(/[^a-zA-Z]+/g,'-')+'-'+period.replaceAll(' ','-')+'.pdf')
