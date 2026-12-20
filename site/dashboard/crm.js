@@ -35,7 +35,7 @@ const qty=(r,list=rows)=>list.reduce((v,a)=>a.material===r.id?v+(a.status==='Aan
 const round=v=>+v.toFixed(3)
 const totals=r=>({...r,hours:round(r.hours+sum(linked(r.id,'Uren'),a=>a.hours)),cost:Math.round((r.cost+sum(linked(r.id,'Verbruik'),a=>a.unitPrice*a.qty))*100)/100})
 const email=r=>(r.email||'').trim().toLowerCase()
-const audience=()=>[...new Set(kind('Klant').filter(r=>r.optin==='Ja'&&email(r)).map(email))].filter(e=>!kind('Klant').some(r=>email(r)===e&&r.optin!=='Ja'))
+const audience=()=>[...new Set(kind('Klant').filter(r=>r.optin==='Ja'&&/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email(r))).map(email))].filter(e=>!kind('Klant').some(r=>email(r)===e&&r.optin!=='Ja'))
 function csv(name,lines){
  const s=lines.map(row=>row.map(v=>'"'+String(v??'').replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n')
  download(name+'.csv','text/csv','\ufeff'+s)
@@ -419,6 +419,8 @@ function draw(){
  more.innerHTML='<article><h3>Voorraadbewegingen</h3>'+table(['Product','Datum','Beweging','Aantal','Opdracht','Waarde'],all.filter(r=>['Aanvulling','Verbruik'].includes(r.status)).map(r=>[rowlink(r,by(r.material)?.name),esc(r.date),r.status,r.qty,esc(by(r.job)?.name),cash(r.qty*r.unitPrice)]))+'<p>Voorraadwaarde op basis van de huidige eenheidsprijs. Verbruik telt aan het tarief bij registratie zodra de opdracht afgewerkt is. Boek aankopen niet ook als losse onkosten.</p></article>'
  }
  if(tab===10){
+ btn('+ Klant toevoegen',()=>special({status:'Klant'}))
+ btn('Klanten beheren',()=>{tab=2;draw()})
  btn('Ontvangers CSV · '+audience().length,()=>csv('Nieuwsbrief',[['EMAIL'],...audience().map(e=>[e])]))
  const templates=[
  ['Nieuwjaar','Een schitterend nieuwjaar van Foamoré',`Beste wensen voor het nieuwe jaar! Bedankt voor het vertrouwen in Foamoré. Het doet me plezier dat ik voor je wagen mocht zorgen.
@@ -453,7 +455,7 @@ Laat me weten wanneer je de foto’s wilt nemen. Dan bekijken we samen de planni
 
 Groetjes, Joeri`]
  ]
- more.innerHTML='<article><h3>E-mailsjablonen</h3><p>Kies een voorbeeld. Pas de tekst en foto aan en bewaar je concept. Open het daarna opnieuw om te verzenden.</p><div id="mailChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px"></div></article><article><h3>Nieuwsbrief · '+audience().length+' adressen</h3><p>'+(mailReady?'Verzenden vanuit het CRM · maximaal 35 adressen per campagne.':'Verzenden is momenteel niet beschikbaar. Je kunt wel concepten bewaren.')+' Alleen klanten met toestemming op hun klantfiche komen in aanmerking. De streefdatum is een geheugensteun. Je verstuurt zelf.</p></article>'
+ more.innerHTML='<article><h3>E-mailsjablonen</h3><p>Kies een voorbeeld. Pas tekst en foto aan, kies je ontvangers en controleer je mail vóór verzending.</p><div id="mailChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px"></div></article><article><h3>Nieuwsbrief · '+audience().length+' adressen</h3><p>'+(mailReady?'Verzenden vanuit het CRM · maximaal 35 adressen per campagne.':'Verzenden is momenteel niet beschikbaar. Je kunt wel concepten bewaren.')+' Alleen klanten met toestemming op hun klantfiche komen in aanmerking. De streefdatum is een geheugensteun. Je verstuurt zelf.</p></article>'
  for(const [label,name,notes] of templates){
  const tile=document.createElement('button')
  tile.type='button'
@@ -510,14 +512,14 @@ Groetjes, Joeri`]
  case 7:case 11:root.innerHTML=table([tab===7?'Dienst':'Maand','Inkomsten','Kosten','Resultaat','Uren','Per uur','Marge'],tab===7?services.map(([k,a,n])=>[esc(k)+' × '+n,...report(a)]):[...bars.map((a,i)=>[months[i],...report(a)]),['Jaar',...report(calc(accounts.filter(r=>r.date.startsWith(year))))]]);break
  case 8:{const a=filter(all.filter(r=>r.status==='Uren'&&inPeriod(r)));root.innerHTML=table(['Medewerker','Datum','Opdracht','Start','Stop','Pauze (min)','Uren'],a.map(r=>[rowlink(r),esc(r.date),esc(by(r.job)?.name),esc(r.start),esc(r.stop),r.pause,r.hours]))+'<p>Geregistreerd via tijdregels · '+round(sum(a,r=>r.hours))+' u</p>';break}
  case 9:root.innerHTML=table(['Product','Beschikbaar','Minimum','Prijs per eenheid','Waarde','Status'],filter(kind('Materiaal')).map(r=>[rowlink(r),round(qty(r))+' '+esc(r.unit),r.min,cash(r.unitPrice),cash(qty(r)*r.unitPrice),qty(r)<=r.min?'<b class="neg">Bestellen</b>':'<b class="pos">Op peil</b>']));break
- case 10:root.innerHTML=table(['Onderwerp','Streefdatum','Doelgroep','Status'],filter(kind('Campagne')).map(r=>[rowlink(r),esc(r.date),audience().length+' contacten',mailLog[r.id]==='accepted'?'In verzending':mailLog[r.id]?'Status nakijken':'Concept']));break
+ case 10:root.innerHTML=table(['Onderwerp','Streefdatum','Doelgroep','Status'],filter(kind('Campagne')).map(r=>[rowlink(r),esc(r.date),(mailLog[r.id]?.recipients||r.recipients||[]).length+' gekozen', (mailLog[r.id]?.status||mailLog[r.id])==='accepted'?'Aanvaard voor verzending':mailLog[r.id]?'Status nakijken':'Concept']));break
  default:root.innerHTML=table(['Klant','Datum','Wagen','Dienst','Status','Uren','Prijs','Product','Extra','Marge','Per uur'],filter(jobRows).slice(0,tab===0?6:Infinity).map(r=>[rowlink(r),esc(r.date+' '+(r.time||'')),esc(r.car),esc(r.service),esc(r.status),r.hours,cash(r.price),cash(r.cost),cash(r.extra),tone(margin(r)),r.hours?cash(margin(r)/r.hours):'—']))
  }
  cards();wire()
  }
  search.oninput=list;list()
 }
-function special(r){
+function special(r,review=false){
  const k=r.status,d=$('modal'),num=['price','qty','min','unitPrice','pause']
  const input=(key,label,type='text',v='',req=true)=>`<label>${label}<input name="${key}" type="${num.includes(key)?'number':type}" ${num.includes(key)?'step="0.001" min="0"':''} value="${esc(r[key]??v)}" ${req?'required':''}></label>`
  const select=(key,label,items)=>'<label>'+label+'<select required name="'+key+'"><option value="">Maak een keuze</option>'+items.map(a=>'<option value="'+esc(a.id)+'" '+(r[key]===a.id?'selected':'')+'>'+esc(a.name+(a.service?' · '+a.service+' · '+a.date:''))+'</option>').join('')+'</select></label>'
@@ -538,16 +540,76 @@ function special(r){
  if(k==='Klant'&&r.id)action('+ Taak',()=>{d.close();follow({status:'Taak'},r)})
  if(k==='Klant'&&r.id)action('+ Herinnering',()=>{d.close();follow({},r)})
  if(k==='Klant'&&r.id)action('+ Boeking',()=>{d.close();edit({name:r.name,email:r.email,phone:r.phone,car:r.car,status:'Gepland'})})
+ let selected
  if(k==='Campagne'){
+ const log=mailLog[r.id],eligible=audience(),names=new Map(kind('Klant').map(x=>[email(x),x.name]))
+ const area=document.createElement('section')
+ area.style.cssText='padding:14px 0;min-width:0;overflow-wrap:anywhere'
+ const actions=f.querySelector('.actions')
+ actions.before(area)
+ const saved=Array.isArray(r.recipients)?r.recipients:[]
+ selected=new Set(saved.filter(e=>eligible.includes(e)))
+ const people=log?log.recipients||[]:eligible.map(e=>({email:e,name:names.get(e)})).sort((a,b)=>a.name.localeCompare(b.name,'nl'))
+ area.innerHTML='<h3>Ontvangers <span id="mailCount"></span></h3>'+(log?'<p>'+((log.status||log)==='accepted'?'Aanvaard voor verzending':'Verzendstatus onzeker')+(log.time?' · '+new Date(log.time).toLocaleString('nl-BE'):'')+'</p>': '<p>Alleen klanten met nieuwsbrief­toestemming. Maximaal 35 per verzending.</p><input type="search" aria-label="Zoek ontvanger" placeholder="Zoek naam of e-mailadres" id="mailSearch"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button type="button" id="pickAll">Selecteer zichtbare</button><button type="button" id="pickNone">Wis selectie</button></div>')+'<div id="mailPeople" style="max-height:230px;overflow:auto;margin:8px 0"></div><div id="mailSummary"></div>'
+ const list=$('mailPeople')
+ if(!people.length)list.textContent=log?'Geen historisch overzicht beschikbaar.':'Voeg eerst een klant met e-mailadres en toestemming toe via Klanten.'
+ const refresh=()=>{
+ $('mailCount').textContent=log?people.length:selected.size+' / 35'
+ $('mailSummary').innerHTML=log?'':(saved.some(e=>!eligible.includes(e))?'<p>Een eerder gekozen adres is niet meer beschikbaar. Bewaar je selectie opnieuw.</p>':'')+Array.from(selected,e=>'<div style="padding:4px 0">'+esc(names.get(e))+' · '+esc(e)+'</div>').join('')
+ }
+ for(const person of people){
+ const line=document.createElement('label')
+ line.style.cssText='display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid #444;cursor:pointer'
+ line.innerHTML='<span style="min-width:0;overflow-wrap:anywhere"><b>'+esc(person.name)+'</b><br>'+esc(person.email)+'</span>'
+ if(!log){
+ const box=document.createElement('input')
+ box.type='checkbox';box.value=person.email;box.checked=selected.has(person.email)
+ box.style.cssText='width:20px;height:20px;min-height:20px;flex:none;accent-color:#dfbf84'
+ line.prepend(box)
+ box.onchange=()=>{
+ if(box.checked&&selected.size>=35){box.checked=false;return alert('Maximaal 35 ontvangers.')}
+ if(box.checked)selected.add(person.email);else selected.delete(person.email)
+ refresh()
+ }
+ }
+ list.append(line)
+ }
+ refresh()
+ if(!log){
+ $('mailSearch').oninput=e=>{for(const l of list.children)l.style.display=l.textContent.toLowerCase().includes(e.target.value.toLowerCase().trim())?'flex':'none'}
+ $('mailSearch').onkeydown=e=>{if(e.key==='Enter')e.preventDefault()}
+ $('pickAll').onclick=()=>{
+ const boxes=[...list.querySelectorAll('input')].filter(b=>b.parentNode.style.display!=='none'&&!b.checked)
+ if(boxes.length+selected.size>35)return alert('Verfijn je zoekopdracht of kies maximaal 35 klanten.')
+ for(const b of boxes){b.checked=true;selected.add(b.value)}refresh()
+ }
+ $('pickNone').onclick=()=>{selected.clear();for(const b of list.querySelectorAll('input'))b.checked=false;refresh()}
+ f.querySelector('.gold').textContent='Concept bewaren'
+ if(!mailReady)area.insertAdjacentHTML('beforeend','<p>Verzending tijdelijk niet beschikbaar.</p>')
+ }
  function html(){const a=get();if(!a.url.startsWith('https://')||a.photo&&!a.photo.startsWith('https://'))return ''
  return `<div style="background:#171715;color:white;text-align:center;padding:26px;font:16px/1.6 Arial;max-width:560px;margin:20px auto"><div style="color:#dfbf84;letter-spacing:4px">FOAMORÉ DETAILING</div><h2>${esc(a.name)}</h2>${a.photo?'<img width="100%" alt="Foamoré" src="'+esc(a.photo)+'">':''}<p style="color:#eee">${esc(a.notes).replaceAll('\n','<br>')}</p><a style="display:inline-block;background:#dfbf84;color:#111;padding:12px 20px" href="${esc(a.url)}">Plan je afspraak</a><p style="font-size:12px;color:#ccc">Foamoré Detailing · Nerenweg 41, 9270 Laarne<br><a style="color:#dfbf84" href="{{ unsubscribe }}">Uitschrijven</a></p></div>`}
- if(r.id&&mailReady&&!mailLog[r.id])action('Nu verzenden',async()=>{
- const a=get(),count=audience().length
- if(!count||count>35)return alert('Kies voor 1 tot 35 adressen.')
- if(!html()||['name','notes','url','photo','date'].some(k=>a[k]!==r[k]))return alert('Bewaar eerst je wijzigingen en open het concept opnieuw.')
- if(!confirm('Campagne nu verzenden naar '+count+' adressen?'))return
- try{await call('campaign',JSON.stringify({id:r.id,rev,count,html:html()}));mailLog[r.id]='accepted';draw();note('Campagne aanvaard voor verzending')}catch{alert('Verzending niet bevestigd. Herlaad het CRM en controleer de status voor je opnieuw probeert.')}
+ if(!log&&mailReady){
+ action('Controleer en verstuur',async()=>{
+ if(!f.reportValidity())return
+ const a=get(),addresses=[...selected],count=addresses.length
+ if(!count)return alert('Kies minstens één ontvanger.')
+ if(!html()||!a.notes.trim()||!a.name.trim())return alert('Controleer het onderwerp, de tekst en de https-links.')
+ if(!r.id||JSON.stringify(addresses)!==JSON.stringify(r.recipients)||['name','notes','url','photo','date'].some(k=>a[k]!==r[k])){
+ review=true;f.requestSubmit();return
+ }
+ const body=html()
+ if(!confirm('Nu verzenden?\\n'+a.name+'\\nVan info@foamoredetailing.be\\nNaar '+count+' ontvanger(s)\\n\\n'+addresses.map(e=>names.get(e)+' · '+e).join('\\n')))return
+ send.disabled=true
+ try{
+ const result=await call('campaign',JSON.stringify({id:r.id,rev,count,addresses,html:body}))
+ mailLog[r.id]=result.log||'accepted';draw();note('Campagne aanvaard voor verzending')
+ }catch{alert('Verzending niet bevestigd. Herlaad het CRM en controleer de status voor je opnieuw probeert.')}
  })
+ const send=actions.lastElementChild
+ send.className='gold'
+ if(review){send.textContent='Nu verzenden · '+selected.size;send.scrollIntoView({block:'center'});note('Concept bewaard. Controleer je ontvangers en bevestig de verzending.')}
+ }
  action('Voorbeeld',()=>{$('previewbiz').innerHTML=html()||'Gebruik https-links.'})
  action('HTML downloaden',()=>{if(html())download('Foamore.html','text/html','<!doctype html><meta charset="utf-8">'+html())})
  $('previewbiz').innerHTML=html()
@@ -564,6 +626,13 @@ function special(r){
  }
  if(a.material){if(!a.qty)return alert('Geef een hoeveelheid groter dan nul op.');const m=by(a.material);a.name=m.name;a.unitPrice=r.material===a.material?r.unitPrice:m.unitPrice}
  if(!a.name.trim())return alert('Vul de naam in.')
+ if(k==='Campagne'){
+ if(mailLog[r.id])return
+ a.recipients=[...selected]
+ const reopen=review;review=false
+ save([...rest,a],()=>{if(reopen)queueMicrotask(()=>special(a,true))})
+ return
+ }
  save([...rest,a])
  }
 }
