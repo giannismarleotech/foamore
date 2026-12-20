@@ -505,8 +505,24 @@ Groetjes, Joeri`]
  switch(tab){
  case 0:root.innerHTML=table(['Klant','Datum','Voertuig','Dienst','Product','Uren','Prijs','Marge'],jobRows.filter(r=>['Gepland','Afgewerkt'].includes(r.status)).slice(0,5).map(r=>[rowlink(r),esc(r.date),esc(r.car),esc(r.service)+(r.status==='Gepland'?' · gepland':''),cash(r.cost),r.hours,cash(r.price),tone(margin(r))]));break
  case 2:{
- const groups=group([...kind('Klant'),...work],r=>email(r)||r.phone||r.name.toLowerCase())
- root.innerHTML=table(['Klant','Telefoon','E-mail','Boekingen','Omzet','Nieuwsbrief'],groups.filter(([,a])=>filter(a).length).map(([,a])=>{let r=a[0];return [rowlink(r),esc(r.phone),esc(r.email),a.filter(j=>j.status!=='Klant').map(j=>rowlink(j,j.date+' '+j.service)).join('<br>'),cash(sum(a.filter(j=>j.status==='Afgewerkt'),j=>j.price)),audience().includes(email(r))?'Ja':'Nee']}));break}
+ const clients=kind('Klant'),owners=new Map(),addresses=new Map(),allowed=new Set(audience())
+ for(const c of clients){
+ if(email(c))addresses.set(email(c),c.id)
+ for(const id of c.bookingRefs||[])owners.set(id,c.id)
+ }
+ const groups=group([...clients,...work],r=>r.status==='Klant'?r.id:owners.get(r.id)||addresses.get(email(r))||('work:'+(email(r)||r.phone||r.id)))
+ const visible=groups.filter(([,a])=>filter(a).length)
+ root.innerHTML='<p>Tik op de naam of de knop bij Nieuwsbrief om het e-mailadres en de toestemming te wijzigen.</p>'+table(['Klant','Telefoon','E-mail','Boekingen','Omzet','Nieuwsbrief'],visible.map(([,a],i)=>{
+ const r=a[0],yes=allowed.has(email(r))&&r.status==='Klant'
+ const link=(label,style)=>'<button type="button" data-client="'+i+'" style="min-height:44px;cursor:pointer;'+style+'">'+esc(label)+'</button>'
+ return [link(r.name,'text-decoration:underline;color:#f0d496;background:transparent;border:none;text-align:left'),esc(r.phone),esc(r.email),a.filter(j=>j.status!=='Klant').map(j=>rowlink(j,j.date+' '+j.service)).join('<br>'),cash(sum(a.filter(j=>j.status==='Afgewerkt'),j=>j.price)),link(yes?'Ja · Wijzig':'Nee · Wijzig','white-space:nowrap;border:1px solid #aa9268;color:'+(yes?'#99edbb':'#ffe0ab')+';background:#232323;padding:8px 12px;border-radius:10px')]
+ }))
+ root.querySelectorAll('[data-client]').forEach(button=>button.onclick=()=>{
+ const items=visible[Number(button.dataset.client)][1],r=items[0]
+ const bookingRefs=[...new Set([...(r.bookingRefs||[]),...items.filter(x=>x.status!=='Klant').map(x=>x.id)])]
+ special(r.status==='Klant'?{...r,bookingRefs}:{status:'Klant',name:r.name,email:r.email,phone:r.phone,car:r.car,bookingRefs})
+ })
+ break}
  case 3:root.innerHTML=table(['Uitgave','Datum','Categorie','Kost'],filter(period.filter(r=>r.status==='Uitgave')).map(r=>[rowlink(r),esc(r.date),esc(r.service),cash(cost(r))]));break
  case 6:root.innerHTML=table(['Klant / bron','Datum','Dienst','Bedrag'],filter(period.filter(r=>r.status!=='Uitgave')).map(r=>[rowlink(r),esc(r.date),esc(r.service),cash(r.price)]));break
  case 7:case 11:root.innerHTML=table([tab===7?'Dienst':'Maand','Inkomsten','Kosten','Resultaat','Uren','Per uur','Marge'],tab===7?services.map(([k,a,n])=>[esc(k)+' × '+n,...report(a)]):[...bars.map((a,i)=>[months[i],...report(a)]),['Jaar',...report(calc(accounts.filter(r=>r.date.startsWith(year))))]]);break
@@ -535,6 +551,11 @@ function special(r,review=false){
  d.showModal();d.scrollTop=0;$('cancelbiz').onclick=()=>d.close()
  if(mailLog[r.id]){d.querySelectorAll('input,textarea,.gold,#removebiz').forEach(b=>b.disabled=true)}
  const f=d.querySelector('form'),get=()=>({...r,...Object.fromEntries(new FormData(f))}),rest=rows.filter(a=>a.id!==r.id)
+ if(k==='Klant'){
+ const addr=f.elements.email,choice=f.elements.optin
+ choice.parentElement.insertAdjacentHTML('afterend','<small style="color:#e5cfaa;line-height:1.5">Kies alleen Ja als de klant toestemming gaf voor nieuwsbrieven op dit adres. Bewaren verstuurt geen mail.</small>')
+ addr.addEventListener('input',()=>{choice.value='Nee'})
+ }
  if(r.id)$('removebiz').onclick=()=>{if(confirm('Verwijderen?'))save(rest)}
  function action(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;f.querySelector('.actions').append(b)}
  if(k==='Klant'&&r.id)action('+ Taak',()=>{d.close();follow({status:'Taak'},r)})
@@ -617,7 +638,7 @@ function special(r,review=false){
  f.onsubmit=e=>{
  e.preventDefault();const a={price:0,hours:0,cost:0,extra:0,...get(),id:r.id||crypto.randomUUID()}
  for(const key of num)if(key in a)a[key]=Number(a[key])
- if(k==='Klant'&&a.optin==='Ja'&&!a.email)return alert('Vul een e-mailadres in.')
+ if(k==='Klant'&&a.optin==='Ja'&&!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email(a)))return alert('Vul een geldig e-mailadres in.')
  if(k==='Klant'&&email(a)&&rest.some(b=>b.status==='Klant'&&email(a)===email(b)))return alert('Er bestaat al een fiche voor dit adres.')
  if(k==='Uren'){
  const mins=s=>Number(s.slice(0,2))*60+Number(s.slice(3)),v=mins(a.stop)-mins(a.start)-a.pause
