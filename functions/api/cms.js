@@ -128,15 +128,16 @@ if(op==='analytics'){
 }
 if(op==='campaign'){
  if(!env.BREVO_API_KEY||!Number(await store.get('brevoFolder')))return reply({error:'Brevo is nog niet ingesteld.'},503)
- const {id,rev,html,count}=await req.json()
+ const {id,rev,html,count,addresses}=await req.json()
  const state=await stmt("SELECT v,rev FROM studio WHERE k='crm'").first()
  if(!state||state.rev!==rev)return reply({},409)
  const rows=JSON.parse(state.v),campaign=rows.find(a=>a.id===id&&a.status==='Campagne')
  const contacts=rows.filter(a=>a.status==='Klant'&&a.email),email=a=>a.email.trim().toLowerCase()
- const addresses=[...new Set(contacts.filter(a=>a.optin==='Ja').map(email))].filter(e=>!contacts.some(a=>email(a)===e&&a.optin!=='Ja'))
- if(!campaign||!addresses.length||count!==addresses.length||addresses.length>35||typeof html!=='string'||!html.includes('{{ unsubscribe }}')||html.length>60000)return reply({},400)
+ const eligible=[...new Set(contacts.filter(a=>a.optin==='Ja').map(email))].filter(e=>!contacts.some(a=>email(a)===e&&a.optin!=='Ja'))
+ if(!campaign||!Array.isArray(addresses)||addresses.length!==new Set(addresses).size||!addresses.every(e=>eligible.includes(e)&&/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(e))||JSON.stringify(addresses)!==JSON.stringify(campaign.recipients)||!addresses.length||count!==addresses.length||addresses.length>35||typeof html!=='string'||!html.includes('{{ unsubscribe }}')||html.length>60000)return reply({},400)
+ const snapshot={recipients:addresses.map(e=>({email:e,name:contacts.find(a=>email(a)===e).name})),time:new Date().toISOString()}
  const key='campaign/'+id
- const lock=await stmt("INSERT OR IGNORE INTO studio(k,v) VALUES(?,?)",key,'processing').run()
+ const lock=await stmt("INSERT OR IGNORE INTO studio(k,v) VALUES(?,?)",key,JSON.stringify({...snapshot,status:'processing'})).run()
  if(!lock.meta.changes)return reply({},409)
  async function post(path,payload){
   const res=await fetch('https://api.brevo.com/v3/'+path,{method:'POST',headers:{'api-key':env.BREVO_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(payload)})
@@ -153,8 +154,9 @@ if(op==='campaign'){
   if((await stmt("SELECT rev FROM studio WHERE k='crm'").first()).rev!==rev)throw Error()
   sending=true
   await post('emailCampaigns/'+c.id+'/sendNow')
-  await store.set(key,'accepted')
-  return reply({accepted:true})
+  const log={...snapshot,status:'accepted',providerId:c.id}
+  await store.setJSON(key,log)
+  return reply({accepted:true,log})
  }catch{
   if(!sending)await store.delete(key)
   return reply({},502)
@@ -164,7 +166,7 @@ if(op==='crm'){
  const sent=await stmt("SELECT k,v FROM studio WHERE k LIKE ?","campaign/%").all()
  const state=await stmt("SELECT v,rev FROM studio WHERE k='crm'").first()
  const inbox=await stmt("SELECT k,v FROM studio WHERE k LIKE 'inbox/%' ORDER BY rowid DESC LIMIT 500").all()
- return reply({mailReady:!!(env.BREVO_API_KEY&&Number(await store.get('brevoFolder'))),mailLog:Object.fromEntries(sent.results.map(a=>[a.k.slice(9),a.v])),rev:state?.rev||0,rows:state?JSON.parse(state.v):[],inbox:inbox.results.map(r=>({...JSON.parse(r.v),id:r.k}))})
+ return reply({mailReady:!!(env.BREVO_API_KEY&&Number(await store.get('brevoFolder'))),mailLog:Object.fromEntries(sent.results.map(a=>[a.k.slice(9),a.v.startsWith("{")?JSON.parse(a.v):a.v])),rev:state?.rev||0,rows:state?JSON.parse(state.v):[],inbox:inbox.results.map(r=>({...JSON.parse(r.v),id:r.k}))})
 }
 if(op==='savecrm'){
  const {rows,rev}=await req.json(),v=JSON.stringify(rows)
