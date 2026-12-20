@@ -449,6 +449,20 @@ Groetjes, Joeri`],
 Stuur me het merk en model van je wagen voor een voorstel op maat.
 
 Joeri van Foamoré`],
+ ['Interieur-PPF · glans of mat','Bescherm je autoscherm met glanzende of matte PPF',`Dag,
+
+Je gebruikt het scherm van je wagen elke rit. Bij het schoonmaken kan een klein stofdeeltje al fijne krasjes veroorzaken. Met een transparante beschermfolie krijgt je scherm een extra laagje bescherming.
+
+Welke afwerking past bij jou?
+
+Glans behoudt de glanzende uitstraling van je scherm en laat de kleuren helder uitkomen.
+
+Mat helpt om hinderlijke weerspiegelingen te verminderen. Handig als je vaak last hebt van invallend zonlicht.
+
+Ook voor gevoelige interieurdelen zoals de middenconsole bekijken we wat mogelijk is. Stuur me het merk, model en bouwjaar van je wagen, liefst met een foto van je dashboard. Dan bezorg ik je een prijs op maat.
+
+Groetjes,
+Joeri van Foamoré`],
  ['Resale Boost','Binnenkort je wagen verkopen?',`Een verzorgd interieur en een glanzende buitenkant maken een goede eerste indruk op je verkoopfoto’s. Met de Resale Boost maken we je wagen verkoopklaar voor €380.
 
 Laat me weten wanneer je de foto’s wilt nemen. Dan bekijken we samen de planning.
