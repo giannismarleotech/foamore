@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto'
 const digest=x=>createHash("sha256").update(x).digest("hex")
-export async function onRequest({request:req,env}){
+export async function onRequest({request:req,env,waitUntil}){
 const stmt=(q,...args)=>env.DB.prepare(q).bind(...args)
 const store={
  get:async k=>(await stmt('SELECT v FROM studio WHERE k=?',k).first())?.v,
@@ -11,7 +11,32 @@ const store={
 const url=new URL(req.url), op=url.searchParams.get('op')
 const reply=(data,status=200,extra={})=>Response.json(data,{status,headers:{'Cache-Control':'private,no-store',...extra}})
 const read=key=>store.get(key).then(x=>x?JSON.parse(x):null)
-if(op==='live')return reply(await read('live')||{})
+async function setupMarketing(){
+ const job=await stmt("UPDATE studio SET v='running' WHERE k='brevoSetup' AND v='pending'").run()
+ if(!job.meta.changes)return
+ let step='campaigns'
+ try{
+ const api=async(path,payload)=>{
+ const r=await fetch('https://api.brevo.com/v3/'+path,{method:payload?'POST':'GET',headers:{'api-key':env.BREVO_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(payload)})
+ if(!r.ok)throw Error(String(r.status))
+ return r.json()
+ }
+ await api('emailCampaigns?limit=1')
+ step='folders'
+ const name='Foamoré Detailing CRM'
+ const folders=await api('contacts/folders?limit=50')
+ const folder=folders.folders.find(f=>f.name===name)||await api('contacts/folders',{name})
+ if(!Number.isSafeInteger(folder.id)||folder.id<1)throw Error()
+ step='verify'
+ if((await api('contacts/folders/'+folder.id)).name!==name)throw Error()
+ await store.set('brevoFolder',String(folder.id))
+ await store.set('brevoSetup','ready')
+ }catch(e){await store.set('brevoSetup',step+' '+(Number(e.message)||'error'))}
+}
+if(op==='live'){
+ if(env.BREVO_API_KEY&&(await store.get('brevoSetup'))==='pending')waitUntil(setupMarketing())
+ return reply(await read('live')||{})
+}
 if(op==='photo'){
  const id=url.searchParams.get('id')
  if(!/^[a-f0-9-]{36}$/.test(id))return reply({},400)
@@ -102,7 +127,7 @@ if(op==='analytics'){
  return reply({hits:hits.results,inquiries:inquiries.n,google:report?JSON.parse(report.v):null})
 }
 if(op==='campaign'){
- if(!env.BREVO_API_KEY||!env.BREVO_SENDER||!Number(env.BREVO_FOLDER))return reply({error:'Brevo is nog niet ingesteld.'},503)
+ if(!env.BREVO_API_KEY||!Number(await store.get('brevoFolder')))return reply({error:'Brevo is nog niet ingesteld.'},503)
  const {id,rev,html,count}=await req.json()
  const state=await stmt("SELECT v,rev FROM studio WHERE k='crm'").first()
  if(!state||state.rev!==rev)return reply({},409)
@@ -120,10 +145,10 @@ if(op==='campaign'){
  }
  let sending=false
  try{
-  const list=await post('contacts/lists',{name:'Foamoré '+randomUUID(),folderId:Number(env.BREVO_FOLDER)})
+  const list=await post('contacts/lists',{name:'Foamoré '+randomUUID(),folderId:Number(await store.get('brevoFolder'))})
   if(!list.id)throw Error()
   for(const address of addresses)await post('contacts',{email:address,listIds:[list.id],updateEnabled:true})
-  const c=await post('emailCampaigns',{name:'Foamoré '+campaign.date+' '+id.slice(-6),subject:campaign.name,sender:{name:'Foamoré Detailing',email:env.BREVO_SENDER},htmlContent:html,recipients:{listIds:[list.id]}})
+  const c=await post('emailCampaigns',{name:'Foamoré '+campaign.date+' '+id.slice(-6),subject:campaign.name,sender:{name:'Foamoré Detailing',email:'info@foamoredetailing.be'},htmlContent:html,recipients:{listIds:[list.id]}})
   if(!c.id)throw Error()
   if((await stmt("SELECT rev FROM studio WHERE k='crm'").first()).rev!==rev)throw Error()
   sending=true
@@ -139,7 +164,7 @@ if(op==='crm'){
  const sent=await stmt("SELECT k,v FROM studio WHERE k LIKE ?","campaign/%").all()
  const state=await stmt("SELECT v,rev FROM studio WHERE k='crm'").first()
  const inbox=await stmt("SELECT k,v FROM studio WHERE k LIKE 'inbox/%' ORDER BY rowid DESC LIMIT 500").all()
- return reply({mailReady:!!(env.BREVO_API_KEY&&env.BREVO_SENDER&&Number(env.BREVO_FOLDER)),mailLog:Object.fromEntries(sent.results.map(a=>[a.k.slice(9),a.v])),rev:state?.rev||0,rows:state?JSON.parse(state.v):[],inbox:inbox.results.map(r=>({...JSON.parse(r.v),id:r.k}))})
+ return reply({mailReady:!!(env.BREVO_API_KEY&&Number(await store.get('brevoFolder'))),mailLog:Object.fromEntries(sent.results.map(a=>[a.k.slice(9),a.v])),rev:state?.rev||0,rows:state?JSON.parse(state.v):[],inbox:inbox.results.map(r=>({...JSON.parse(r.v),id:r.k}))})
 }
 if(op==='savecrm'){
  const {rows,rev}=await req.json(),v=JSON.stringify(rows)
