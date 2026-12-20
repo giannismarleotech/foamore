@@ -420,7 +420,48 @@ function draw(){
  }
  if(tab===10){
  btn('Ontvangers CSV · '+audience().length,()=>csv('Nieuwsbrief',[['EMAIL'],...audience().map(e=>[e])]))
- more.innerHTML='<article><h3>Nieuwsbrief · '+audience().length+' adressen</h3><p>'+(mailReady?'Brevo ingesteld · tot 35 adressen per directe campagne.':'Verzending niet gekoppeld. Gebruik de HTML- en CSV-export voor Brevo.')+' Beheer toestemming op de klantfiche. Controleer afmeldingen bij je mailprovider voor verzending. Aanvragen zijn standaard uitgesloten.</p><a href="https://app.brevo.com/" target="_blank" rel="noopener">Brevo openen ↗</a></article>'
+ const templates=[
+ ['Nieuwjaar','Een schitterend nieuwjaar van Foamoré',`Beste wensen voor het nieuwe jaar! Bedankt voor het vertrouwen in Foamoré. Het doet me plezier dat ik voor je wagen mocht zorgen.
+
+Wil je het jaar starten met een fris interieur en een glanzende wagen? Laat me weten wanneer het voor jou past.
+
+Tot binnenkort!
+Joeri`],
+ ['Car Reset','Tijd voor een Car Reset?',`Zand in de matten, vlekken op de zetels of een doffe lak? Met de Car Reset pakken we je wagen vanbinnen en vanbuiten aan voor €280.
+
+Stuur me gerust een foto van je wagen. Dan bekijken we samen wat nodig is.
+
+Groetjes, Joeri`],
+ ['Polijsten','Zie je fijne krasjes in de zon?',`Bij helder zonlicht vallen kleine waskrassen extra op. Door de lak te polijsten kunnen we die krassen minder zichtbaar maken en de glans terugbrengen.
+
+Wil je weten wat er bij jouw wagen mogelijk is? Stuur me een foto van de lak in het daglicht.
+
+Joeri van Foamoré`],
+ ['Keramische coating','Je wagen makkelijker onderhouden?',`Een keramische coating laat water makkelijker van de lak afrollen. Ook vuil hecht zich minder snel, waardoor je de wagen vlotter wast.
+
+Vertel me hoe vaak je rijdt en waar je wagen meestal staat. Dan help ik je een passende coating te kiezen.
+
+Groetjes, Joeri`],
+ ['Beschermfolie','Bescherm je lak tegen steenslag',`Rijd je vaak op de snelweg? Vooral de bumper, motorkap en spiegels krijgen heel wat steentjes te verduren. Transparante PPF-folie helpt die delen te beschermen.
+
+Stuur me het merk en model van je wagen voor een voorstel op maat.
+
+Joeri van Foamoré`],
+ ['Resale Boost','Binnenkort je wagen verkopen?',`Een verzorgd interieur en een glanzende buitenkant maken een goede eerste indruk op je verkoopfoto’s. Met de Resale Boost maken we je wagen verkoopklaar voor €380.
+
+Laat me weten wanneer je de foto’s wilt nemen. Dan bekijken we samen de planning.
+
+Groetjes, Joeri`]
+ ]
+ more.innerHTML='<article><h3>E-mailsjablonen</h3><p>Kies een voorbeeld. Pas de tekst en foto aan en bewaar je concept. Open het daarna opnieuw om te verzenden.</p><div id="mailChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px"></div></article><article><h3>Nieuwsbrief · '+audience().length+' adressen</h3><p>'+(mailReady?'Verzenden vanuit het CRM · maximaal 35 adressen per campagne.':'Verzenden is momenteel niet beschikbaar. Je kunt wel concepten bewaren.')+' Alleen klanten met toestemming op hun klantfiche komen in aanmerking. De streefdatum is een geheugensteun. Je verstuurt zelf.</p></article>'
+ for(const [label,name,notes] of templates){
+ const tile=document.createElement('button')
+ tile.type='button'
+ tile.style.cssText='display:block;width:100%;height:auto;text-align:left;white-space:normal;padding:14px;line-height:1.45;background:#202021;color:#fff;border:1px solid #49433a;border-radius:12px'
+ tile.innerHTML='<strong style="color:#e8c789">'+esc(label)+' ↗</strong><br>'+esc(name)
+ tile.onclick=()=>special({status:'Campagne',name,notes,photo:''})
+ $('mailChoices').append(tile)
+ }
  }
  if(tab===8)more.innerHTML='<article><h3>Uren op afgewerkte boekingen · '+hours+' u</h3>'+table(['Klant','Dienst','Handmatig','Via uurregistratie','Totaal'],done.map(r=>[rowlink(r),esc(r.service),by(r.id).hours,round(r.hours-by(r.id).hours),r.hours]))+'<p>Het dashboard telt uren in de maand van de afgewerkte boeking. Vul dezelfde uren maar één keer in.</p></article>'
  if([7,11,1,3,6,8,9].includes(tab)){
@@ -469,7 +510,7 @@ function draw(){
  case 7:case 11:root.innerHTML=table([tab===7?'Dienst':'Maand','Inkomsten','Kosten','Resultaat','Uren','Per uur','Marge'],tab===7?services.map(([k,a,n])=>[esc(k)+' × '+n,...report(a)]):[...bars.map((a,i)=>[months[i],...report(a)]),['Jaar',...report(calc(accounts.filter(r=>r.date.startsWith(year))))]]);break
  case 8:{const a=filter(all.filter(r=>r.status==='Uren'&&inPeriod(r)));root.innerHTML=table(['Medewerker','Datum','Opdracht','Start','Stop','Pauze (min)','Uren'],a.map(r=>[rowlink(r),esc(r.date),esc(by(r.job)?.name),esc(r.start),esc(r.stop),r.pause,r.hours]))+'<p>Geregistreerd via tijdregels · '+round(sum(a,r=>r.hours))+' u</p>';break}
  case 9:root.innerHTML=table(['Product','Beschikbaar','Minimum','Prijs per eenheid','Waarde','Status'],filter(kind('Materiaal')).map(r=>[rowlink(r),round(qty(r))+' '+esc(r.unit),r.min,cash(r.unitPrice),cash(qty(r)*r.unitPrice),qty(r)<=r.min?'<b class="neg">Bestellen</b>':'<b class="pos">Op peil</b>']));break
- case 10:root.innerHTML=table(['Onderwerp','Streefdatum','Doelgroep','Status'],filter(kind('Campagne')).map(r=>[rowlink(r),esc(r.date),audience().length+' contacten',mailLog[r.id]==='accepted'?'Aanvaard door Brevo':mailLog[r.id]?'Controleer Brevo':'Concept']));break
+ case 10:root.innerHTML=table(['Onderwerp','Streefdatum','Doelgroep','Status'],filter(kind('Campagne')).map(r=>[rowlink(r),esc(r.date),audience().length+' contacten',mailLog[r.id]==='accepted'?'In verzending':mailLog[r.id]?'Status nakijken':'Concept']));break
  default:root.innerHTML=table(['Klant','Datum','Wagen','Dienst','Status','Uren','Prijs','Product','Extra','Marge','Per uur'],filter(jobRows).slice(0,tab===0?6:Infinity).map(r=>[rowlink(r),esc(r.date+' '+(r.time||'')),esc(r.car),esc(r.service),esc(r.status),r.hours,cash(r.price),cash(r.cost),cash(r.extra),tone(margin(r)),r.hours?cash(margin(r)/r.hours):'—']))
  }
  cards();wire()
@@ -502,13 +543,13 @@ function special(r){
  return `<div style="background:#171715;color:white;text-align:center;padding:26px;font:16px/1.6 Arial;max-width:560px;margin:20px auto"><div style="color:#dfbf84;letter-spacing:4px">FOAMORÉ DETAILING</div><h2>${esc(a.name)}</h2>${a.photo?'<img width="100%" alt="Foamoré" src="'+esc(a.photo)+'">':''}<p style="color:#eee">${esc(a.notes).replaceAll('\n','<br>')}</p><a style="display:inline-block;background:#dfbf84;color:#111;padding:12px 20px" href="${esc(a.url)}">Plan je afspraak</a><p style="font-size:12px;color:#ccc">Foamoré Detailing · Nerenweg 41, 9270 Laarne<br><a style="color:#dfbf84" href="{{ unsubscribe }}">Uitschrijven</a></p></div>`}
  if(r.id&&mailReady&&!mailLog[r.id])action('Nu verzenden',async()=>{
  const a=get(),count=audience().length
- if(!count||count>35)return alert('Kies voor 1 tot 35 adressen. Gebruik voor grotere lijsten de Brevo-export.')
+ if(!count||count>35)return alert('Kies voor 1 tot 35 adressen.')
  if(!html()||['name','notes','url','photo','date'].some(k=>a[k]!==r[k]))return alert('Bewaar eerst je wijzigingen en open het concept opnieuw.')
- if(!confirm('Campagne nu via Brevo verzenden naar '+count+' adressen?'))return
- try{await call('campaign',JSON.stringify({id:r.id,rev,count,html:html()}));mailLog[r.id]='accepted';draw();note('Campagne aanvaard door Brevo')}catch{alert('Controleer de verzendstatus bij Brevo en herlaad het CRM voordat je opnieuw probeert.')}
+ if(!confirm('Campagne nu verzenden naar '+count+' adressen?'))return
+ try{await call('campaign',JSON.stringify({id:r.id,rev,count,html:html()}));mailLog[r.id]='accepted';draw();note('Campagne aanvaard voor verzending')}catch{alert('Verzending niet bevestigd. Herlaad het CRM en controleer de status voor je opnieuw probeert.')}
  })
  action('Voorbeeld',()=>{$('previewbiz').innerHTML=html()||'Gebruik https-links.'})
- action('HTML voor Brevo',()=>{if(html())download('Foamore.html','text/html','<!doctype html><meta charset="utf-8">'+html())})
+ action('HTML downloaden',()=>{if(html())download('Foamore.html','text/html','<!doctype html><meta charset="utf-8">'+html())})
  $('previewbiz').innerHTML=html()
  }
  f.onsubmit=e=>{
