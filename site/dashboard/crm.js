@@ -418,6 +418,7 @@ function draw(){
  btn('+ Aanvulling',()=>special({status:'Aanvulling'}));btn('Verbruik boeken',()=>special({status:'Verbruik'}))
  more.innerHTML='<article><h3>Voorraadbewegingen</h3>'+table(['Product','Datum','Beweging','Aantal','Opdracht','Waarde'],all.filter(r=>['Aanvulling','Verbruik'].includes(r.status)).map(r=>[rowlink(r,by(r.material)?.name),esc(r.date),r.status,r.qty,esc(by(r.job)?.name),cash(r.qty*r.unitPrice)]))+'<p>Voorraadwaarde op basis van de huidige eenheidsprijs. Verbruik telt aan het tarief bij registratie zodra de opdracht afgewerkt is. Boek aankopen niet ook als losse onkosten.</p></article>'
  }
+ if(tab===2||tab===10)btn('Klanten importeren',customerImport)
  if(tab===10){
  const blankMail=()=>special({status:'Campagne',name:'',notes:'',photo:'',url:'',cta:''})
  if($('add')){$('add').textContent='+ Zelf een mail maken';$('add').onclick=blankMail}
@@ -717,6 +718,129 @@ function edit(r){
  if(r.id&&jobs().some(a=>a.id===r.id))for(const k of ['Uren','Verbruik']){const c=document.createElement('button');c.type='button';c.textContent='+ '+k;c.onclick=()=>{d.close();special({status:k,job:r.id,date:r.date})};form.querySelector('.actions').append(c)}
  $('repeat').onclick=()=>{const {name,phone,email,car,source}=get();d.close();edit({name,phone,email,car,source})}
  $('agenda').onclick=()=>{const a=get(),b=new Date(a.date+'T00:00:00Z');b.setUTCDate(b.getUTCDate()+1);window.open('https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:[a.service,a.car,a.name].join(' · '),ctz:'Europe/Brussels',dates:a.time?[0,Math.round((a.hours||1)*60)].map(n=>new Date(Date.parse(a.date+'T'+a.time+':00Z')+n*60000).toISOString().slice(0,19).replace(/[-:]/g,'')).join('/'):(a.date+'/'+b.toISOString().slice(0,10)).replaceAll('-','')}),'_blank','noopener')}
+ }
+}
+async function readCustomerSheet(file){
+ const bytes=new Uint8Array(await file.arrayBuffer()),v=new DataView(bytes.buffer),u=i=>v.getUint32(i,true),w=i=>v.getUint16(i,true),decode=b=>new TextDecoder().decode(b)
+ const fail=()=>{throw Error('Excel niet leesbaar. Plak de tabel of gebruik CSV.')}
+ let end=bytes.length-22
+ while(end>=0&&u(end)!==0x06054b50)end--
+ if(end<0||w(end+10)>3000)fail()
+ const files=new Map()
+ for(let p=u(end+16),n=w(end+10);n--;){
+ if(u(p)!==0x02014b50)fail()
+ files.set(decode(bytes.subarray(p+46,p+46+w(p+28))),p)
+ p+=46+w(p+28)+w(p+30)+w(p+32)
+ }
+ let budget=24000000
+ async function xml(path){
+ const p=files.get(path)
+ if(p===undefined||u(p+24)>budget)fail()
+ const h=u(p+42),start=h+30+w(h+26)+w(h+28)
+ let data=bytes.subarray(start,start+u(p+20))
+ if(w(p+10)===8){
+ const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
+ const chunks=[];let total=0
+ while(true){const {done,value}=await reader.read();if(done)break
+ if((total+=value.length)>budget){await reader.cancel();fail()}
+ chunks.push(value)}
+ data=new Uint8Array(await new Blob(chunks).arrayBuffer())
+ }else if(w(p+10)!==0)fail()
+ budget-=data.length
+ const src=decode(data)
+ if(src.includes('<!DOCTYPE'))fail()
+ const parsed=new DOMParser().parseFromString(src,'application/xml')
+ if(parsed.querySelector('parsererror'))fail()
+ return parsed
+ }
+ const tags=(e,k)=>Array.from(e.getElementsByTagNameNS('*',k)),txt=e=>tags(e,'t').map(t=>t.textContent).join('')
+ const sheet=tags(await xml('xl/workbook.xml'),'sheet')[0]
+ const rel=tags(await xml('xl/_rels/workbook.xml.rels'),'Relationship').find(r=>r.getAttribute('Id')===sheet.getAttribute('r:id'))
+ if(!rel)fail()
+ const path=rel.getAttribute('Target'),strings=files.has('xl/sharedStrings.xml')?tags(await xml('xl/sharedStrings.xml'),'si').map(txt):[]
+ return tags(await xml(path.startsWith('/')?path.slice(1):'xl/'+path),'row').map(row=>{
+ const values=[]
+ for(const c of tags(row,'c')){
+ const col=(c.getAttribute('r')||'').match(/^[A-Z]+/)?.[0]
+ if(!col)fail()
+ const i=Array.from(col).reduce((a,ch)=>a*26+ch.charCodeAt(0)-64,0)-1
+ if(i>255)continue
+ const val=tags(c,'v')[0]?.textContent||'',type=c.getAttribute('t')
+ values[i]=type==='s'?strings[Number(val)]:type==='inlineStr'?txt(c):val
+ }
+ return values
+ })
+}
+function customerImport(){
+ const d=$('modal')
+ d.innerHTML='<div class="bar"><h3>Klanten importeren</h3><button id="icClose">Sluiten</button></div><p>Kies een Excel- of CSV-bestand, of plak je tabel met kolomnamen. Alleen het eerste werkblad wordt gelezen.</p><button id="icExample">Voorbeeldbestand ↓</button><label>Bestand<input id="icFile" type="file" accept=".xlsx,.csv,.tsv,.txt" style="max-width:100%"></label><label>Of plak uit Excel of een lijst e-mailadressen<textarea id="icPaste" rows="4" placeholder="Naam;E-mail;Telefoon;Wagen;Nieuwsbrief"></textarea></label><p>Minstens een e-mailadres of telefoonnummer per klant. Bestaande klantfiches blijven behouden.</p><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="icOpt" style="width:22px;flex:none">Ik heb toestemming voor de adressen met expliciet Ja in de kolom Nieuwsbrief.</label><button id="icCheck">Controleer lijst</button><div id="icResult" aria-live="polite"></div><button class="gold" hidden id="icSave">Importeren</button>'
+ d.showModal();d.scrollTop=0
+ const file=$('icFile'),paste=$('icPaste'),opt=$('icOpt'),out=$('icResult'),commit=$('icSave'),check=$('icCheck')
+ let pending=[],generation=0
+ function reset(){generation++;pending=[];commit.hidden=true;out.textContent='';check.disabled=false}
+ $('icClose').onclick=()=>d.close()
+ $('icExample').onclick=()=>csv('Foamore-klanten',[['Naam','E-mail','Telefoon','Wagen','Nieuwsbrief','Notities']])
+ paste.oninput=()=>{file.value='';reset()}
+ file.onchange=()=>{paste.value='';reset();check.click()}
+ opt.onchange=()=>{reset();if(file.files.length||paste.value.trim())check.click()}
+ check.onclick=async()=>{
+ reset();const token=generation,doc=file.files[0]
+ check.disabled=true;out.textContent='Lijst controleren…'
+ try{
+ let lines
+ if(doc&&doc.size>8*1024*1024)throw Error('Splits dit bestand in delen kleiner dan 8 MB.')
+ if(doc&&/\.xlsx$/i.test(doc.name)){
+ lines=await readCustomerSheet(doc)
+ }else{
+ let raw=paste.value
+ if(doc){const buf=await doc.arrayBuffer(),bytes=new Uint8Array(buf);raw=new TextDecoder(bytes[0]===255&&bytes[1]===254?'utf-16le':'utf-8').decode(buf);if(raw.includes('\ufffd'))raw=new TextDecoder('windows-1252').decode(buf)}
+ raw=raw.trim().replace(/\r\n?/g,'\n').replace(/^sep=.\n/i,'')
+ const first=raw.split('\n')[0],sep=first.includes('\t')?'\t':first.includes(';')?';':','
+ lines=[['']];let quoted=false
+ for(let i=0;i<raw.length;i++){
+ const a=lines.at(-1),ch=raw[i]
+ if(ch==='"'){if(quoted&&raw[i+1]==='"'){a[a.length-1]+='"';i++}else quoted=!quoted}
+ else if(!quoted&&ch===sep)a.push('')
+ else if(!quoted&&ch==='\n')lines.push([''])
+ else a[a.length-1]+=ch
+ }
+ if(quoted)throw Error('Controleer de aanhalingstekens in je CSV.')
+ }
+ if(token!==generation)return
+ lines=lines.map(r=>Array.from(r,x=>String(x??'').trim())).filter(r=>r.some(Boolean))
+ if(!lines.length)throw Error('Kies een bestand of plak eerst je klanten.')
+ if(lines[0].length===1&&lines[0][0].includes('@'))lines.unshift(['email'])
+ const keys=lines.shift().map(x=>x.toLowerCase().replace(/[^a-z]/g,''))
+ const col=(...names)=>keys.findIndex(x=>names.includes(x))
+ const ei=col('email','emailadres','emailaddress','mail','mailadres','emailvalue','emailvaluehome'),pi=col('telefoon','tel','phone','telefoonnummer','gsm','mobiel','phonenumber','mobilephone','mobile','phonevalue')
+ if(ei<0&&pi<0)throw Error('Zet E-mail of Telefoon boven de juiste kolom.')
+ const norm=v=>v.replace(/\D/g,'').replace(/^(0032|32)(?=\d{8,9}$)/,'0')
+ const emails=new Set(kind('Klant').map(email)),phones=new Set(kind('Klant').map(x=>norm(x.phone||'')))
+ const skipped=[],added=[]
+ let dup=0,bad=0
+ for(const [i,r] of lines.entries()){
+ const get=(...names)=>r[col(...names)]||''
+ const address=(r[ei]||'').toLowerCase(),phone=(r[pi]||'').replace(/^p:|^'(?=\+)/,'')
+ const name=get('naam','name','fullname','volledigenaam','klant','bedrijfsnaam')||[get('voornaam','firstname','givenname'),get('achternaam','familienaam','lastname','surname','familyname')].filter(Boolean).join(' ')||address||phone
+ if(address?!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(address):norm(phone).length<6){bad++;skipped.push('Rij '+(i+2)+' · controleer e-mail of telefoon');continue}
+ if(address&&emails.has(address)||norm(phone).length>=6&&phones.has(norm(phone))){dup++;skipped.push('Rij '+(i+2)+' · dubbel');continue}
+ const optin=address&&opt.checked&&get('nieuwsbrief','optin','toestemmingnieuwsbrief').toLowerCase()==='ja'?'Ja':'Nee'
+ added.push({id:crypto.randomUUID(),date:today(),name,email:address,phone,car:get('wagen','auto','voertuig','car'),notes:get('notities','notes','opmerkingen'),status:'Klant',source:'Import',optin,price:0,hours:0,cost:0,extra:0})
+ emails.add(address);phones.add(norm(phone))
+ }
+ if(new TextEncoder().encode(JSON.stringify([...rows,...added])).length>1700000)throw Error('Deze import overschrijdt de opslagruimte van het CRM. Er is niets gewijzigd.')
+ pending=added
+ out.innerHTML='<p>'+added.length+' nieuw · '+dup+' dubbel · '+bad+' ongeldig<br>'+added.filter(x=>x.optin==='Ja').length+' voor de nieuwsbrief</p><div style="max-height:210px;overflow:auto;overflow-wrap:anywhere">'+added.slice(0,30).map(x=>'<p><b>'+esc(x.name)+'</b><br>'+esc(x.email)+' '+esc(x.phone)+' · Nieuwsbrief '+x.optin+'</p>').join('')+'</div>'+(added.length>30?'<p>Voorbeeld van de eerste 30.</p>':'')+(skipped.length?'<details><summary>Overgeslagen rijen</summary><div style="max-height:140px;overflow:auto">'+skipped.join('<br>')+'</div></details>':'')
+ commit.textContent=added.length+' klanten importeren';commit.hidden=!added.length
+ }catch(e){if(token===generation)out.textContent=e.message||'Bestand niet leesbaar. Probeer CSV.'}
+ finally{if(token===generation)check.disabled=false}
+ }
+ commit.onclick=async()=>{
+ if(!pending.length||commit.disabled)return
+ const batch=pending
+ commit.disabled=true
+ await save([...rows,...batch],()=>{d.close();tab=2})
+ commit.disabled=false
  }
 }
 function importFile(s,all){
