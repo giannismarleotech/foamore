@@ -3,7 +3,7 @@ const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Brussels'})
 const cash=x=>x.toLocaleString('nl-BE',{style:'currency',currency:'EUR'}),sum=(a,f)=>a.reduce((s,r)=>s+f(r),0),cost=r=>r.cost+r.extra,margin=r=>r.price-cost(r)
 const tabs=['Dashboard','Boekingen','Klanten','Onkosten','Aanvragen','Koppelingen','Inkomsten','Winst & analyse','Uurregistratie','Voorraad & materialen','E-mailmarketing','Rapporten','Websitestatistieken','Herinneringen','Taken'],states=['Aanvraag','Gepland','Afgewerkt','Uitgave','Geannuleerd']
-let mailReady=false,mailLog={},rows=[],rev,inbox=[],tab=0,year=today().slice(0,4),month='',p=$('panel')
+let reviews={},mailReady=false,mailLog={},rows=[],rev,inbox=[],tab=0,year=today().slice(0,4),month='',p=$('panel')
 const opts=(a,v)=>a.map(x=>'<option '+(x===v?'selected':'')+'>'+esc(x)+'</option>').join('')
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{p.classList.toggle('biz',b.id==='business');$('tools').hidden=b.id==='business'}))
 $('business').onclick=async()=>{
@@ -13,7 +13,7 @@ $('business').onclick=async()=>{
  if(p.classList.contains('biz')){p.innerHTML='<div style="padding:24px">Laden mislukt. <button id="retry">Opnieuw proberen</button></div>';$('retry').onclick=()=>$('business').click()}
  note(error.message);return
  }
- mailReady=d.mailReady;mailLog=d.mailLog||{};rows=d.rows;rev=d.rev;inbox=d.inbox.map(x=>({id:x.id,date:x.date,name:x.naam,car:x.wagen,service:[x.dienst,x.coatingpakket].filter(Boolean).join(' '),phone:x.telefoon,email:x.email,notes:x.bericht,source:'Website',status:states[0],price:0,hours:0,cost:0,extra:0}))
+ reviews=d.reviews||{};mailReady=d.mailReady;mailLog=d.mailLog||{};rows=d.rows;rev=d.rev;inbox=d.inbox.map(x=>({id:x.id,date:x.date,name:x.naam,car:x.wagen,service:[x.dienst,x.coatingpakket].filter(Boolean).join(' '),phone:x.telefoon,email:x.email,notes:x.bericht,source:'Website',status:states[0],price:0,hours:0,cost:0,extra:0}))
  if(p.classList.contains('biz'))draw()
 }
 async function save(next,after){
@@ -418,6 +418,7 @@ function draw(){
  btn('+ Aanvulling',()=>special({status:'Aanvulling'}));btn('Verbruik boeken',()=>special({status:'Verbruik'}))
  more.innerHTML='<article><h3>Voorraadbewegingen</h3>'+table(['Product','Datum','Beweging','Aantal','Opdracht','Waarde'],all.filter(r=>['Aanvulling','Verbruik'].includes(r.status)).map(r=>[rowlink(r,by(r.material)?.name),esc(r.date),r.status,r.qty,esc(by(r.job)?.name),cash(r.qty*r.unitPrice)]))+'<p>Voorraadwaarde op basis van de huidige eenheidsprijs. Verbruik telt aan het tarief bij registratie zodra de opdracht afgewerkt is. Boek aankopen niet ook als losse onkosten.</p></article>'
  }
+ if(tab===1||tab===10)btn('Reviewgeschiedenis',reviewHistory)
  if(tab===2||tab===10)btn('Klanten importeren',customerImport)
  if(tab===10){
  const blankMail=()=>special({status:'Campagne',name:'',notes:'',photo:'',url:'',cta:''})
@@ -684,6 +685,38 @@ function special(r,review=false){
  save([...rest,a])
  }
 }
+function reviewLabel(log){return log.status==='accepted'?'Aanvaard voor verzending':'Verzending in behandeling of onzeker · niet opnieuw versturen'}
+function reviewDate(log){return new Date(log.time).toLocaleString('nl-BE',{timeZone:'Europe/Brussels'})}
+function reviewHistory(){
+ const d=$('modal')
+ d.innerHTML='<div class="bar"><h3>Google-reviewaanvragen</h3><button type="button">Sluiten</button></div>'+(Object.values(reviews).map(log=>'<article style="overflow-wrap:anywhere"><b>'+esc(log.name)+'</b><br>'+esc(log.email)+'<br>'+esc(reviewDate(log))+'<br>'+reviewLabel(log)+'</article>').join('')||'<p>Nog geen aanvragen. Open een afgewerkte boeking en kies Review aanvragen.</p>')
+ d.querySelector('button').onclick=()=>d.close()
+ d.showModal()
+}
+async function reviewRequest(job){
+ const d=$('modal'),version=rev
+ d.innerHTML='<div class="bar"><h3>Google-review aanvragen</h3><button type="button">Sluiten</button></div><div style="overflow-wrap:anywhere" role="status">Mail ophalen…</div>'
+ d.querySelector('button').onclick=()=>d.close()
+ if(!d.open)d.showModal()
+ d.scrollTop=0
+ const area=d.querySelector('[role=status]')
+ const showLog=log=>{reviews[job.id]=log;area.innerHTML='<p>'+reviewLabel(log)+'</p><p>'+esc(log.email)+'<br>'+esc(reviewDate(log))+'</p>'}
+ try{
+ const data=await call('review-preview',JSON.stringify({id:job.id,rev:version}))
+ if(data.log)return showLog(data.log)
+ if(data.error){area.textContent=data.error;return}
+ area.innerHTML='<p>Van info@foamoredetailing.be<br>Naar <b>'+esc(data.email)+'</b></p><p>'+esc(data.subject)+'</p>'+data.html.replace('href="{{ unsubscribe }}"','aria-disabled="true"')+'<button type="button" class="gold" style="margin-top:16px;min-height:44px">Reviewmail versturen</button>'
+ const send=area.querySelector('button')
+ send.onclick=async()=>{
+ if(!confirm('Eén reviewaanvraag versturen naar '+data.email+'? Controleer of je deze klant hiervoor mag mailen.'))return
+ send.disabled=true;send.textContent='Bezig met verzenden…'
+ try{
+ const result=await call('review-send',JSON.stringify({id:job.id,rev:version,to:data.email,confirmed:true}))
+ if(result.log)showLog(result.log);else area.textContent=result.error||'Controleer de verzendstatus.'
+ }catch{area.textContent='Status niet bevestigd. Herlaad het CRM en controleer de reviewgeschiedenis.'}
+ }
+ }catch{area.textContent='Herlaad het CRM en open de opgeslagen opdracht opnieuw.'}
+}
 function edit(r){
  const x=r.status===states[3],d=$('modal'),field=(k,l,t='text')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(r[k]??(t==='date'?today():t==='number'?0:''))}" ${['date','name','service'].includes(k)?'required':''} ${t==='number'?'min="0" step="0.01" required':''}></label>`
  d.innerHTML=`<form><div class="bar"><h3>${x?'Uitgave':'Opdracht'}</h3><button type="button" id="closebiz">Sluiten</button></div><div class="fields">${field('name',x?'Omschrijving':'Klant')+field('date','Datum','date')+(x?'':field('time','Tijdstip van de afspraak','time'))+field('service',x?'Categorie':'Behandeling')}${x?'':`<label>Status<select name="status">${opts(states.filter(a=>a!==states[3]),r.status||states[1])}</select></label>${field('car','Wagen')+field('source','Herkomst')+field('phone','Telefoon','tel')+field('email','E-mail','email')+field('price','Prijs (€)','number')+field('hours','Gewerkte uren (handmatig)','number')+field('cost','Losse producten (€)','number')}`}${field('extra',x?'Bedrag (€)':'Andere kosten (€)','number')}</div><label>Notities<textarea name="notes">${esc(r.notes)}</textarea></label><div class="result"></div><div class="actions"><button class="gold">Bewaren</button>${r.id?'<button type="button" id="delbiz">Verwijder</button>':''}${x?'':'<button type="button" id="agenda">Google Agenda ↗</button><button type="button" id="repeat">Nieuwe opdracht voor klant</button>'}</div></form>`
@@ -709,9 +742,22 @@ function edit(r){
  d.querySelector('.result').textContent=x?cash(a.extra):'Marge '+cash(margin(a))+'   ·   Per uur '+(a.hours?cash(margin(a)/a.hours):'—')}
  form.oninput()
  const rest=rows.filter(a=>a.id!==r.id)
- form.onsubmit=e=>{e.preventDefault();const a=get();if(!a.name.trim()||!a.service.trim())return alert('Vul beide tekstvelden in.');save([...rest,{...a,id:r.id||crypto.randomUUID()}])}
+ form.onsubmit=e=>{e.preventDefault();const a=get();if(!a.name.trim()||!a.service.trim())return alert('Vul beide tekstvelden in.');const item={...a,id:r.id||crypto.randomUUID()};save([...rest,item],()=>{if(item.status==='Afgewerkt'&&r.status!=='Afgewerkt')queueMicrotask(()=>edit(item))})}
  if(r.id)$('delbiz').onclick=()=>{if(confirm('Verwijderen? Een oorspronkelijke webaanvraag verschijnt opnieuw.'))save(rest)}
  if(!x){
+ if(r.id&&r.status==='Afgewerkt'){
+ const box=document.createElement('div')
+ box.style.cssText='padding:14px 0;overflow-wrap:anywhere'
+ form.querySelector('.fields').before(box)
+ const log=reviews[r.id]
+ if(log)box.innerHTML='<strong>Google-review</strong><br>'+reviewLabel(log)+'<br>'+esc(log.email)+' · '+esc(reviewDate(log))
+ else{
+ const review=document.createElement('button');review.type='button';review.className='gold';review.textContent='★ Review aanvragen'
+ const initial=JSON.stringify(get())
+ review.onclick=()=>{if(initial!==JSON.stringify(get()))return alert('Bewaar eerst je wijzigingen en open de opdracht opnieuw.');reviewRequest(r)}
+ box.append(review)
+ }
+ }
  if(r.id){const reminder=document.createElement('button');reminder.type='button';reminder.textContent='+ Herinnering';reminder.onclick=()=>{d.close();follow({},r)};form.querySelector('.actions').append(reminder)}
  const contact=kind('Klant').find(a=>email(r)&&email(r)===email(a)||r.phone&&r.phone===a.phone)
  const b=document.createElement('button');b.type='button';b.textContent='Klantfiche';b.onclick=()=>{const {name,email,phone,car}=get();d.close();special(contact||{status:'Klant',name,email,phone,car})};form.querySelector('.actions').append(b)
