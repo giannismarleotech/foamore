@@ -359,7 +359,9 @@ function draw(){
  if(tab===0){$("quickbook").onclick=$("add").onclick;$("quickcost").onclick=$("expense").onclick}
  function openRow(r){types.includes(r.status)?special(r):edit(r)}
  const root=$('listbiz'),more=$('morebiz'),btn=(l,fn)=>{const b=document.createElement('button');b.textContent=l;b.onclick=fn;$('buttons').append(b)}
- function wire(){p.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>openRow(all.find(r=>r.id===b.dataset.key)))}
+ function wire(){
+ p.querySelectorAll('[data-review]').forEach(b=>b.onclick=()=>reviewRequest(by(b.dataset.review)))
+ p.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>openRow(all.find(r=>r.id===b.dataset.key)))}
  if(tab===13||tab===14){$('add').textContent='+ Nieuw';$('add').onclick=()=>follow(tab===14?{status:'Taak'}:{});followList(root);agendaBox(root);return}
  if(tab===12){
  const filters=$('yr').closest('.actions')
@@ -419,6 +421,7 @@ function draw(){
  more.innerHTML='<article><h3>Voorraadbewegingen</h3>'+table(['Product','Datum','Beweging','Aantal','Opdracht','Waarde'],all.filter(r=>['Aanvulling','Verbruik'].includes(r.status)).map(r=>[rowlink(r,by(r.material)?.name),esc(r.date),r.status,r.qty,esc(by(r.job)?.name),cash(r.qty*r.unitPrice)]))+'<p>Voorraadwaarde op basis van de huidige eenheidsprijs. Verbruik telt aan het tarief bij registratie zodra de opdracht afgewerkt is. Boek aankopen niet ook als losse onkosten.</p></article>'
  }
  if(tab===1||tab===10)btn('Reviewgeschiedenis',reviewHistory)
+ if(tab===1){const help=document.createElement('p');help.textContent='Zet een boeking op Afgewerkt en bewaar. Kies daarna bij de status ★ Review aanvragen.';root.before(help)}
  if(tab===2||tab===10)btn('Klanten importeren',customerImport)
  if(tab===10){
  const blankMail=()=>special({status:'Campagne',name:'',notes:'',photo:'',url:'',cta:''})
@@ -548,7 +551,7 @@ Groetjes, Joeri`]
  case 8:{const a=filter(all.filter(r=>r.status==='Uren'&&inPeriod(r)));root.innerHTML=table(['Medewerker','Datum','Opdracht','Start','Stop','Pauze (min)','Uren'],a.map(r=>[rowlink(r),esc(r.date),esc(by(r.job)?.name),esc(r.start),esc(r.stop),r.pause,r.hours]))+'<p>Geregistreerd via tijdregels · '+round(sum(a,r=>r.hours))+' u</p>';break}
  case 9:root.innerHTML=table(['Product','Beschikbaar','Minimum','Prijs per eenheid','Waarde','Status'],filter(kind('Materiaal')).map(r=>[rowlink(r),round(qty(r))+' '+esc(r.unit),r.min,cash(r.unitPrice),cash(qty(r)*r.unitPrice),qty(r)<=r.min?'<b class="neg">Bestellen</b>':'<b class="pos">Op peil</b>']));break
  case 10:root.innerHTML=table(['Onderwerp','Streefdatum','Doelgroep','Status'],filter(kind('Campagne')).map(r=>[rowlink(r),esc(r.date),(mailLog[r.id]?.recipients||r.recipients||[]).length+' gekozen', (mailLog[r.id]?.status||mailLog[r.id])==='accepted'?'Aanvaard voor verzending':mailLog[r.id]?'Status nakijken':'Concept']));break
- default:root.innerHTML=table(['Klant','Datum','Wagen','Dienst','Status','Uren','Prijs','Product','Extra','Marge','Per uur'],filter(jobRows).slice(0,tab===0?6:Infinity).map(r=>[rowlink(r),esc(r.date+' '+(r.time||'')),esc(r.car),esc(r.service),esc(r.status),r.hours,cash(r.price),cash(r.cost),cash(r.extra),tone(margin(r)),r.hours?cash(margin(r)/r.hours):'—']))
+ default:root.innerHTML=table(['Klant','Datum','Wagen','Dienst','Status','Uren','Prijs','Product','Extra','Marge','Per uur'],filter(jobRows).slice(0,tab===0?6:Infinity).map(r=>[rowlink(r),esc(r.date+' '+(r.time||'')),esc(r.car),esc(r.service),esc(r.status)+(tab===1&&r.status==='Afgewerkt'?'<br><button type="button" class="gold" style="margin-top:5px;min-height:44px;white-space:normal;line-height:1.3;padding:8px 11px" data-review="'+esc(r.id)+'">'+(reviews[r.id]?'Bekijk reviewstatus':'★ Review aanvragen')+'</button>':''),r.hours,cash(r.price),cash(r.cost),cash(r.extra),tone(margin(r)),r.hours?cash(margin(r)/r.hours):'—']))
  }
  cards();wire()
  }
@@ -700,12 +703,12 @@ async function reviewRequest(job){
  if(!d.open)d.showModal()
  d.scrollTop=0
  const area=d.querySelector('[role=status]')
- const showLog=log=>{reviews[job.id]=log;area.innerHTML='<p>'+reviewLabel(log)+'</p><p>'+esc(log.email)+'<br>'+esc(reviewDate(log))+'</p>'}
+ const showLog=log=>{reviews[job.id]=log;p.querySelectorAll('[data-review]').forEach(b=>{if(b.dataset.review===job.id)b.textContent='Bekijk reviewstatus'});area.innerHTML='<p>'+reviewLabel(log)+'</p><p>'+esc(log.email)+'<br>'+esc(reviewDate(log))+'</p>'}
  try{
  const data=await call('review-preview',JSON.stringify({id:job.id,rev:version}))
  if(data.log)return showLog(data.log)
  if(data.error){area.textContent=data.error;return}
- area.innerHTML='<p>Van info@foamoredetailing.be<br>Naar <b>'+esc(data.email)+'</b></p><p>'+esc(data.subject)+'</p>'+data.html.replace('href="{{ unsubscribe }}"','aria-disabled="true"')+'<button type="button" class="gold" style="margin-top:16px;min-height:44px">Reviewmail versturen</button>'
+ area.innerHTML='<p><strong>1. Controleer de ontvanger</strong><br>'+esc(job.name)+' · '+esc(data.email)+'<br>Van info@foamoredetailing.be</p><p><strong>2. Bekijk de voorbeeldmail</strong><br>'+esc(data.subject)+'</p>'+data.html.replace('href="{{ unsubscribe }}"','aria-disabled="true"')+'<button type="button" class="gold" style="margin-top:16px;min-height:44px">3. Reviewmail versturen</button>'
  const send=area.querySelector('button')
  send.onclick=async()=>{
  if(!confirm('Eén reviewaanvraag versturen naar '+data.email+'? Controleer of je deze klant hiervoor mag mailen.'))return
@@ -755,7 +758,7 @@ function edit(r){
  const review=document.createElement('button');review.type='button';review.className='gold';review.textContent='★ Review aanvragen'
  const initial=JSON.stringify(get())
  review.onclick=()=>{if(initial!==JSON.stringify(get()))return alert('Bewaar eerst je wijzigingen en open de opdracht opnieuw.');reviewRequest(r)}
- box.append(review)
+ box.innerHTML='<strong>Google-review</strong><p>Bekijk eerst de voorbeeldmail. Je verstuurt pas na bevestiging.</p>';box.append(review)
  }
  }
  if(r.id){const reminder=document.createElement('button');reminder.type='button';reminder.textContent='+ Herinnering';reminder.onclick=()=>{d.close();follow({},r)};form.querySelector('.actions').append(reminder)}
