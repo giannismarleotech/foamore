@@ -1,5 +1,17 @@
 import {createHash,randomUUID} from 'node:crypto'
 const digest=x=>createHash("sha256").update(x).digest("hex")
+function foamMail({title,body,photo,link,button,category,sign}){
+ return `<div style="max-width:580px;margin:16px auto;text-align:left;background:#f8f6f1;color:#242321;font:16px/1.6 Arial,sans-serif;overflow-wrap:anywhere;border-radius:12px;overflow:hidden">
+<div style="background:#111213;text-align:center;padding:21px 12px 18px;border-top:3px solid #d5b16a"><div style="font:normal 25px Georgia,serif;color:#ead19a;letter-spacing:4px">FOAMORÉ</div><div style="font:10px Arial,sans-serif;color:#f5eee0;letter-spacing:5px;margin-top:5px">DETAILING</div></div>
+${photo?'<img src="'+photo+'" width="580" alt="Foamoré Detailing" style="display:block;width:100%;max-width:100%;height:auto;border:0">':''}
+<div style="padding:26px 7% 30px">
+<div style="font:bold 11px/1.5 Arial,sans-serif;color:#805d25;text-transform:uppercase;letter-spacing:2px">${category}</div>
+<div style="font:normal 28px/1.17 Georgia,serif;color:#161719;margin:10px 0 20px">${title}</div>
+<div style="font:16px/1.65 Arial,sans-serif;color:#343432">${body}</div>
+${link?'<div style="margin-top:24px"><a target="_blank" rel="noopener" style="display:inline-block;background:#e4c384;color:#161513;border-radius:7px;padding:14px 19px;font:bold 15px/1.4 Arial,sans-serif;text-decoration:none" href="'+link+'">'+button+' &nbsp;→</a></div>':''}
+${sign?'<div style="margin-top:23px;border-top:1px solid #d9d2c3;padding-top:16px;font:italic 20px Georgia,serif;color:#4f402a">'+sign+'</div>':''}</div>
+<div style="text-align:center;background:#171819;color:#dedbd4;font:13px/1.7 Arial,sans-serif;padding:20px 10px"><strong style="color:#e4c384">Foamoré Detailing</strong><br>Nerenweg 41, unit B4 · 9270 Laarne<br><a style="color:#eee" href="mailto:info@foamoredetailing.be">info@foamoredetailing.be</a><br><a style="color:#ccc" href="{{ unsubscribe }}">Uitschrijven</a></div></div>`
+}
 export async function onRequest({request:req,env,waitUntil}){
 const stmt=(q,...args)=>env.DB.prepare(q).bind(...args)
 const store={
@@ -204,7 +216,7 @@ if(op==='review-preview'||op==='review-send'){
  const escape=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('{','&#123;')
  const name=job.name.trim(),subject='Hoe was je ervaring bij Foamoré Detailing?'
  const url='https://search.google.com/local/writereview?placeid=ChIJ0S0rNwl8_AMRuMM4uIP5UdM'
- const html='<div style="background:#171715;color:#faf8f3;padding:24px;max-width:530px;margin:auto;font:16px/1.6 Arial;overflow-wrap:anywhere"><strong style="color:#dfbf84;letter-spacing:3px">FOAMORÉ DETAILING</strong><p>Dag '+escape(name)+',</p><p>Bedankt dat je je wagen aan mij hebt toevertrouwd. Hoe heb je de behandeling ervaren?</p><p>Met een korte, eerlijke review help je mij om mijn service te verbeteren en andere klanten om hun keuze te maken.</p><a target="_blank" rel="noopener" style="display:inline-block;background:#dfbf84;color:#111;padding:12px 18px;border-radius:7px" href="'+url+'">Schrijf een Google-review</a><p>Alvast bedankt!<br>Joeri van Foamoré</p><small>Foamoré Detailing · Nerenweg 41, unit B4, 9270 Laarne<br><a style="color:#dfbf84" href="{{ unsubscribe }}">Uitschrijven</a></small></div>'
+ const html=foamMail({title:'Hoe was je bezoek?',category:'Bedankt voor je vertrouwen',body:'Dag '+escape(name)+',<br><br>Bedankt dat je je wagen aan mij hebt toevertrouwd. Wat vond je van de behandeling?<br><br>Met een korte, eerlijke review help je mij om mijn service te verbeteren en andere klanten om hun keuze te maken.',link:url,button:'Schrijf een Google-review',sign:'Joeri van Foamoré'})
  const key='review/'+id,previous=await read(key)
  if(previous)return reply({log:previous})
  if(op==='review-preview')return reply({email,subject,html})
