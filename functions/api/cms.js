@@ -134,7 +134,7 @@ if(op==='campaign'){
  const rows=JSON.parse(state.v),campaign=rows.find(a=>a.id===id&&a.status==='Campagne')
  const contacts=rows.filter(a=>a.status==='Klant'&&a.email),email=a=>a.email.trim().toLowerCase()
  const eligible=[...new Set(contacts.filter(a=>a.optin==='Ja').map(email))].filter(e=>!contacts.some(a=>email(a)===e&&a.optin!=='Ja'))
- if(!campaign||!Array.isArray(addresses)||addresses.length!==new Set(addresses).size||!addresses.every(e=>eligible.includes(e)&&/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(e))||JSON.stringify(addresses)!==JSON.stringify(campaign.recipients)||!addresses.length||count!==addresses.length||addresses.length>35||typeof html!=='string'||!html.includes('{{ unsubscribe }}')||html.length>60000)return reply({},400)
+ if(!campaign||!Array.isArray(addresses)||addresses.length!==new Set(addresses).size||!addresses.every(e=>eligible.includes(e)&&/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(e))||JSON.stringify(addresses)!==JSON.stringify(campaign.recipients)||!addresses.length||count!==addresses.length||addresses.length>500||typeof html!=='string'||!html.includes('{{ unsubscribe }}')||html.length>60000)return reply({},400)
  const snapshot={recipients:addresses.map(e=>({email:e,name:contacts.find(a=>email(a)===e).name})),time:new Date().toISOString()}
  const key='campaign/'+id
  const lock=await stmt("INSERT OR IGNORE INTO studio(k,v) VALUES(?,?)",key,JSON.stringify({...snapshot,status:'processing'})).run()
@@ -148,7 +148,23 @@ if(op==='campaign'){
  try{
   const list=await post('contacts/lists',{name:'Foamoré '+randomUUID(),folderId:Number(await store.get('brevoFolder'))})
   if(!list.id)throw Error()
-  for(const address of addresses)await post('contacts',{email:address,listIds:[list.id],updateEnabled:true})
+  if(addresses.length<=35){
+   for(const address of addresses)await post('contacts',{email:address,listIds:[list.id],updateEnabled:true})
+  }else{
+   await post('contacts/import',{listIds:[list.id],jsonBody:addresses.map(email=>({email})),updateExistingContacts:true,emptyContactsAttributes:false})
+   const selected=new Set(addresses)
+   let ready=false
+   for(let i=0;i<20;i++){
+    await new Promise(resolve=>setTimeout(resolve,Math.min(5000,1000+i*500)))
+    const check=await fetch('https://api.brevo.com/v3/contacts/lists/'+list.id+'/contacts?limit=500',{headers:{'api-key':env.BREVO_API_KEY}})
+    if(!check.ok)throw Error('List unavailable')
+    const page=await check.json()
+    const actual=new Set((page.contacts||[]).map(x=>String(x.email||'').trim().toLowerCase()))
+    if([...actual].some(e=>!selected.has(e)))throw Error('Unexpected recipient')
+    if(actual.size===selected.size&&page.count===selected.size){ready=true;break}
+   }
+   if(!ready)throw Error('Incomplete import')
+  }
   const c=await post('emailCampaigns',{name:'Foamoré '+campaign.date+' '+id.slice(-6),subject:campaign.name,sender:{name:'Foamoré Detailing',email:'info@foamoredetailing.be'},htmlContent:html,recipients:{listIds:[list.id]}})
   if(!c.id)throw Error()
   if((await stmt("SELECT rev FROM studio WHERE k='crm'").first()).rev!==rev)throw Error()
