@@ -472,7 +472,7 @@ Laat me weten wanneer je de foto’s wilt nemen. Dan bekijken we samen de planni
 
 Groetjes, Joeri`]
  ]
- more.innerHTML='<article><h3>E-mailsjablonen</h3><p>Start bovenaan met een lege mail of kies hieronder een voorbeeld.</p><div id="mailChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px"></div></article><article><h3>Nieuwsbrief · '+audience().length+' adressen</h3><p>'+(mailReady?'Verzenden vanuit het CRM · maximaal 35 adressen per campagne.':'Verzenden is momenteel niet beschikbaar. Je kunt wel concepten bewaren.')+' Alleen klanten met toestemming op hun klantfiche komen in aanmerking. De streefdatum is een geheugensteun. Je verstuurt zelf.</p></article>'
+ more.innerHTML='<article><h3>E-mailsjablonen</h3><p>Start bovenaan met een lege mail of kies hieronder een voorbeeld.</p><div id="mailChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px"></div></article><article><h3>Nieuwsbrief · '+audience().length+' adressen</h3><p>'+(mailReady?'Verzenden vanuit het CRM · maximaal 500 adressen per campagne.':'Verzenden is momenteel niet beschikbaar. Je kunt wel concepten bewaren.')+' Alleen klanten met toestemming op hun klantfiche komen in aanmerking. De streefdatum is een geheugensteun. Je verstuurt zelf.</p></article>'
  for(const [label,name,notes] of templates){
  const tile=document.createElement('button')
  tile.type='button'
@@ -588,11 +588,11 @@ function special(r,review=false){
  const saved=Array.isArray(r.recipients)?r.recipients:[]
  selected=new Set(saved.filter(e=>eligible.includes(e)))
  const people=log?log.recipients||[]:eligible.map(e=>({email:e,name:names.get(e)})).sort((a,b)=>a.name.localeCompare(b.name,'nl'))
- area.innerHTML='<h3>Ontvangers <span id="mailCount"></span></h3>'+(log?'<p>'+((log.status||log)==='accepted'?'Aanvaard voor verzending':'Verzendstatus onzeker')+(log.time?' · '+new Date(log.time).toLocaleString('nl-BE'):'')+'</p>': '<p>Alleen klanten met nieuwsbrief­toestemming. Maximaal 35 per verzending.</p><input type="search" aria-label="Zoek ontvanger" placeholder="Zoek naam of e-mailadres" id="mailSearch"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button type="button" id="pickAll">Selecteer zichtbare</button><button type="button" id="pickNone">Wis selectie</button></div>')+'<div id="mailPeople" style="max-height:230px;overflow:auto;margin:8px 0"></div><div id="mailSummary"></div>'
- const list=$('mailPeople')
+ area.innerHTML='<h3>Ontvangers <span id="mailCount"></span></h3>'+(log?'<p>'+((log.status||log)==='accepted'?'Aanvaard voor verzending':'Verzendstatus onzeker')+(log.time?' · '+new Date(log.time).toLocaleString('nl-BE'):'')+'</p>': '<p>Alleen klanten met nieuwsbrief­toestemming. Maximaal 500 per verzending.</p><input type="search" aria-label="Zoek ontvanger" placeholder="Zoek naam of e-mailadres" id="mailSearch"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button type="button" id="pickAll">Selecteer zichtbare</button><button type="button" id="pickNone">Wis selectie</button></div>')+'<div id="mailPeople" style="max-height:230px;overflow:auto;margin:8px 0"></div><div id="mailSummary"></div>'
+ $('mailSummary').style.cssText='max-height:180px;overflow:auto';const list=$('mailPeople')
  if(!people.length)list.textContent=log?'Geen historisch overzicht beschikbaar.':'Voeg eerst een klant met e-mailadres en toestemming toe via Klanten.'
  const refresh=()=>{
- $('mailCount').textContent=log?people.length:selected.size+' / 35'
+ $('mailCount').textContent=log?people.length:selected.size+' / 500'
  $('mailSummary').innerHTML=log?'':(saved.some(e=>!eligible.includes(e))?'<p>Een eerder gekozen adres is niet meer beschikbaar. Bewaar je selectie opnieuw.</p>':'')+Array.from(selected,e=>'<div style="padding:4px 0">'+esc(names.get(e))+' · '+esc(e)+'</div>').join('')
  }
  for(const person of people){
@@ -605,7 +605,7 @@ function special(r,review=false){
  box.style.cssText='width:20px;height:20px;min-height:20px;flex:none;accent-color:#dfbf84'
  line.prepend(box)
  box.onchange=()=>{
- if(box.checked&&selected.size>=35){box.checked=false;return alert('Maximaal 35 ontvangers.')}
+ if(box.checked&&selected.size>=500){box.checked=false;return alert('Maximaal 500 ontvangers.')}
  if(box.checked)selected.add(person.email);else selected.delete(person.email)
  refresh()
  }
@@ -618,7 +618,7 @@ function special(r,review=false){
  $('mailSearch').onkeydown=e=>{if(e.key==='Enter')e.preventDefault()}
  $('pickAll').onclick=()=>{
  const boxes=[...list.querySelectorAll('input')].filter(b=>b.parentNode.style.display!=='none'&&!b.checked)
- if(boxes.length+selected.size>35)return alert('Verfijn je zoekopdracht of kies maximaal 35 klanten.')
+ if(boxes.length+selected.size>500)return alert('Verfijn je zoekopdracht of kies maximaal 500 klanten.')
  for(const b of boxes){b.checked=true;selected.add(b.value)}refresh()
  }
  $('pickNone').onclick=()=>{selected.clear();for(const b of list.querySelectorAll('input'))b.checked=false;refresh()}
@@ -638,11 +638,11 @@ function special(r,review=false){
  }
  const body=html()
  if(!confirm('Nu verzenden?\\n'+a.name+'\\nVan info@foamoredetailing.be\\nNaar '+count+' ontvanger(s)\\n\\n'+addresses.map(e=>names.get(e)+' · '+e).join('\\n')))return
- send.disabled=true
+ send.disabled=true;send.textContent='Ontvangers controleren…'
  try{
  const result=await call('campaign',JSON.stringify({id:r.id,rev,count,addresses,html:body}))
  mailLog[r.id]=result.log||'accepted';draw();note('Campagne aanvaard voor verzending')
- }catch{alert('Verzending niet bevestigd. Herlaad het CRM en controleer de status voor je opnieuw probeert.')}
+ }catch{send.textContent='Herlaad het CRM';alert('Verzending niet bevestigd. Herlaad het CRM en controleer de status voor je opnieuw probeert.')}
  })
  const send=actions.lastElementChild
  send.className='gold'
