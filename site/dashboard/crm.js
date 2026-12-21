@@ -478,12 +478,16 @@ Laat me weten wanneer je de foto’s wilt nemen. Dan bekijken we samen de planni
 Groetjes, Joeri`]
  ]
  more.innerHTML='<article><h3>E-mailsjablonen</h3><p>Start bovenaan met een lege mail of kies hieronder een voorbeeld.</p><div id="mailChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px"></div></article><article><h3>Nieuwsbrief · '+audience().length+' adressen</h3><p>'+(mailReady?'Verzenden vanuit het CRM · maximaal 500 adressen per campagne.':'Verzenden is momenteel niet beschikbaar. Je kunt wel concepten bewaren.')+' Alleen klanten met toestemming op hun klantfiche komen in aanmerking. De streefdatum is een geheugensteun. Je verstuurt zelf.</p></article>'
- for(const [label,name,notes] of templates){
+ const photos=["porsche-achterzijde","corvette-front-optimized","jaguar-ftype-optimized","bmw-werkplaats-01","cayenne-studio-optimized","ferrari-interieur-optimized","porsche-werkplaats-01"]
+ const destinations=['/#diensten','/car-detailing/#car-reset','/lakcorrectie/','/keramische-coating/','/ppf/','/ppf/#interieur-ppf','/car-detailing/#resale-boost']
+ const buttons=['Bekijk onze behandelingen','Ontdek Car Reset','Bekijk lakcorrectie','Vergelijk de coatings','Ontdek PPF','Bekijk interieur-PPF','Ontdek Resale Boost']
+ for(const [i,[label,name,notes]] of templates.entries()){
+ const photo='https://foamoredetailing.be/img/w/'+photos[i]+'.webp'
  const tile=document.createElement('button')
  tile.type='button'
- tile.style.cssText='display:block;width:100%;height:auto;text-align:left;white-space:normal;padding:14px;line-height:1.45;background:#202021;color:#fff;border:1px solid #49433a;border-radius:12px'
- tile.innerHTML='<strong style="color:#e8c789">'+esc(label)+' ↗</strong><br>'+esc(name)
- tile.onclick=()=>special({status:'Campagne',name,notes,photo:''})
+ tile.style.cssText='display:block;width:100%;height:auto;text-align:left;white-space:normal;padding:0;overflow:hidden;line-height:1.45;background:#202021;color:#fff;border:1px solid #49433a;border-radius:12px'
+ tile.innerHTML='<img loading="lazy" alt="" src="'+photo+'" style="display:block;width:100%;height:100px;object-fit:cover"><span style="display:block;padding:14px"><strong style="color:#e8c789">'+esc(label)+' ↗</strong><br>'+esc(name)+'</span>'
+ tile.onclick=()=>special({status:'Campagne',name,notes,photo,category:label,cta:buttons[i],url:'https://foamoredetailing.be'+destinations[i]})
  $('mailChoices').append(tile)
  }
  }
@@ -556,6 +560,18 @@ Groetjes, Joeri`]
  cards();wire()
  }
  search.oninput=list;list()
+}
+function foamMail({title,body,photo,link,button,category,sign}){
+ return `<div style="max-width:580px;margin:16px auto;text-align:left;background:#f8f6f1;color:#242321;font:16px/1.6 Arial,sans-serif;overflow-wrap:anywhere;border-radius:12px;overflow:hidden">
+<div style="background:#111213;text-align:center;padding:21px 12px 18px;border-top:3px solid #d5b16a"><div style="font:normal 25px Georgia,serif;color:#ead19a;letter-spacing:4px">FOAMORÉ</div><div style="font:10px Arial,sans-serif;color:#f5eee0;letter-spacing:5px;margin-top:5px">DETAILING</div></div>
+${photo?'<img src="'+photo+'" width="580" alt="Foamoré Detailing" style="display:block;width:100%;max-width:100%;height:auto;border:0">':''}
+<div style="padding:26px 7% 30px">
+<div style="font:bold 11px/1.5 Arial,sans-serif;color:#805d25;text-transform:uppercase;letter-spacing:2px">${category}</div>
+<div style="font:normal 28px/1.17 Georgia,serif;color:#161719;margin:10px 0 20px">${title}</div>
+<div style="font:16px/1.65 Arial,sans-serif;color:#343432">${body}</div>
+${link?'<div style="margin-top:24px"><a target="_blank" rel="noopener" style="display:inline-block;background:#e4c384;color:#161513;border-radius:7px;padding:14px 19px;font:bold 15px/1.4 Arial,sans-serif;text-decoration:none" href="'+link+'">'+button+' &nbsp;→</a></div>':''}
+${sign?'<div style="margin-top:23px;border-top:1px solid #d9d2c3;padding-top:16px;font:italic 20px Georgia,serif;color:#4f402a">'+sign+'</div>':''}</div>
+<div style="text-align:center;background:#171819;color:#dedbd4;font:13px/1.7 Arial,sans-serif;padding:20px 10px"><strong style="color:#e4c384">Foamoré Detailing</strong><br>Nerenweg 41, unit B4 · 9270 Laarne<br><a style="color:#eee" href="mailto:info@foamoredetailing.be">info@foamoredetailing.be</a><br><a style="color:#ccc" href="{{ unsubscribe }}">Uitschrijven</a></div></div>`
 }
 function special(r,review=false){
  const k=r.status,d=$('modal'),num=['price','qty','min','unitPrice','pause']
@@ -631,7 +647,11 @@ function special(r,review=false){
  if(!mailReady)area.insertAdjacentHTML('beforeend','<p>Verzending tijdelijk niet beschikbaar.</p>')
  }
  function html(){const a=get();if(a.url&&!a.url.startsWith('https://')||a.photo&&!a.photo.startsWith('https://'))return ''
- return `<div style="background:#171715;color:white;text-align:center;padding:26px;font:16px/1.6 Arial;max-width:560px;margin:20px auto"><div style="color:#dfbf84;letter-spacing:4px">FOAMORÉ DETAILING</div><h2>${esc(a.name)}</h2>${a.photo?'<img width="100%" alt="Foamoré" src="'+esc(a.photo)+'">':''}<p style="color:#eee">${esc(a.notes).replaceAll('\n','<br>')}</p>${a.url?`<a style="display:inline-block;background:#dfbf84;color:#111;padding:12px 20px" href="${esc(a.url)}">${esc(a.cta.trim()||"Plan je afspraak")}</a>`:""}<p style="font-size:12px;color:#ccc">Foamoré Detailing · Nerenweg 41, 9270 Laarne<br><a style="color:#dfbf84" href="{{ unsubscribe }}">Uitschrijven</a></p></div>`}
+ const safe=v=>esc(v).replaceAll('{','&#123;')
+ const parts=a.notes.trim().split(/\n\s*\n/)
+ const sign=parts.length>1&&/^(Groetjes|Tot binnenkort|Joeri van Foamoré)/.test(parts.at(-1))?parts.pop():''
+ const format=t=>safe(t).replaceAll('\n','<br>')
+ return foamMail({title:safe(a.name),body:parts.map(format).join('<br><br>'),category:safe(a.category||'Nieuws uit de werkplaats'),photo:safe(a.photo),link:safe(a.url),button:safe(a.cta.trim()||'Plan je afspraak'),sign:format(sign)})}
  if(!log&&mailReady){
  action('Controleer en verstuur',async()=>{
  if(!f.reportValidity())return
@@ -655,7 +675,7 @@ function special(r,review=false){
  }
  const preview=$('previewbiz')
  preview.style.overflowWrap='anywhere'
- const renderMail=()=>{preview.innerHTML=html()||'Gebruik https-links voor je foto en knop.'}
+ const renderMail=()=>{preview.innerHTML=html().replace('href="{{ unsubscribe }}"','aria-disabled="true"')||'Gebruik https-links voor je foto en knop.'}
  f.elements.notes.rows=8
  f.elements.notes.placeholder='Schrijf je bericht hier…'
  f.elements.name.placeholder='Onderwerp van je mail'
