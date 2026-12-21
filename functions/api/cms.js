@@ -192,11 +192,58 @@ if(op==='campaign'){
   return reply({},502)
  }
 }
+if(op==='review-preview'||op==='review-send'){
+ const {id,rev,to,confirmed}=await req.json()
+ const state=await stmt("SELECT v,rev FROM studio WHERE k='crm'").first()
+ if(!state||state.rev!==rev)return reply({},409)
+ const rows=JSON.parse(state.v),job=rows.find(x=>x.id===id&&x.status==='Afgewerkt')
+ if(!job||typeof id!=='string')return reply({},400)
+ const linked=rows.filter(x=>x.status==='Klant'&&x.bookingRefs?.includes(id))
+ const email=String((linked.length===1&&linked[0].email)||job.email||'').trim().toLowerCase()
+ if(!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email))return reply({error:'Vul een geldig e-mailadres in op de klantfiche of opdracht.'})
+ const escape=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('{','&#123;')
+ const name=job.name.trim(),subject='Hoe was je ervaring bij Foamoré Detailing?'
+ const url='https://search.google.com/local/writereview?placeid=ChIJ0S0rNwl8_AMRuMM4uIP5UdM'
+ const html='<div style="background:#171715;color:#faf8f3;padding:24px;max-width:530px;margin:auto;font:16px/1.6 Arial;overflow-wrap:anywhere"><strong style="color:#dfbf84;letter-spacing:3px">FOAMORÉ DETAILING</strong><p>Dag '+escape(name)+',</p><p>Bedankt dat je je wagen aan mij hebt toevertrouwd. Hoe heb je de behandeling ervaren?</p><p>Met een korte, eerlijke review help je mij om mijn service te verbeteren en andere klanten om hun keuze te maken.</p><a target="_blank" rel="noopener" style="display:inline-block;background:#dfbf84;color:#111;padding:12px 18px;border-radius:7px" href="'+url+'">Schrijf een Google-review</a><p>Alvast bedankt!<br>Joeri van Foamoré</p><small>Foamoré Detailing · Nerenweg 41, unit B4, 9270 Laarne<br><a style="color:#dfbf84" href="{{ unsubscribe }}">Uitschrijven</a></small></div>'
+ const key='review/'+id,previous=await read(key)
+ if(previous)return reply({log:previous})
+ if(op==='review-preview')return reply({email,subject,html})
+ if(confirmed!==true||email!==to)return reply({},400)
+ const folderId=Number(await store.get('brevoFolder'))
+ if(!env.BREVO_API_KEY||!folderId)return reply({},503)
+ const log={email,name,time:new Date().toISOString(),status:'processing'}
+ const lock=await stmt("INSERT OR IGNORE INTO studio(k,v) VALUES(?,?)",key,JSON.stringify(log)).run()
+ if(!lock.meta.changes)return reply({},409)
+ const api=async(path,data)=>{
+ const res=await fetch('https://api.brevo.com/v3/'+path,{method:data?'POST':'GET',headers:{'api-key':env.BREVO_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(data)})
+ if(!res.ok)throw Error('Brevo')
+ const body=await res.text();return body?JSON.parse(body):{}
+ }
+ let sending=false
+ try{
+ const list=await api('contacts/lists',{name:'Foamoré review '+randomUUID(),folderId})
+ if(!list.id)throw Error()
+ await api('contacts',{email,listIds:[list.id],updateEnabled:true})
+ const check=await api('contacts/lists/'+list.id+'/contacts?limit=2')
+ if(check.count!==1||check.contacts.length!==1||check.contacts[0].email.toLowerCase()!==email||check.contacts[0].emailBlacklisted)throw Error()
+ const campaign=await api('emailCampaigns',{name:'Foamoré review '+list.id,subject,sender:{name:'Foamoré Detailing',email:'info@foamoredetailing.be'},htmlContent:html,recipients:{listIds:[list.id]}})
+ if(!campaign.id||(await stmt("SELECT rev FROM studio WHERE k='crm'").first()).rev!==rev)throw Error()
+ sending=true
+ await api('emailCampaigns/'+campaign.id+'/sendNow')
+ log.status='accepted';log.providerId=campaign.id
+ await store.setJSON(key,log)
+ return reply({log})
+ }catch{
+ if(!sending){await store.delete(key);return reply({error:'Niet verzonden. Controleer het adres, de afmeldstatus en de mailkoppeling.'})}
+ return reply({log:{...log,status:'processing'}})
+ }
+}
 if(op==='crm'){
+ const reviews=await stmt("SELECT k,v FROM studio WHERE k GLOB 'review/*' ORDER BY rowid DESC").all()
  const sent=await stmt("SELECT k,v FROM studio WHERE k LIKE ?","campaign/%").all()
  const state=await stmt("SELECT v,rev FROM studio WHERE k='crm'").first()
  const inbox=await stmt("SELECT k,v FROM studio WHERE k LIKE 'inbox/%' ORDER BY rowid DESC LIMIT 500").all()
- return reply({mailReady:!!(env.BREVO_API_KEY&&Number(await store.get('brevoFolder'))),mailLog:Object.fromEntries(sent.results.map(a=>[a.k.slice(9),a.v.startsWith("{")?JSON.parse(a.v):a.v])),rev:state?.rev||0,rows:state?JSON.parse(state.v):[],inbox:inbox.results.map(r=>({...JSON.parse(r.v),id:r.k}))})
+ return reply({reviews:Object.fromEntries(reviews.results.map(x=>[x.k.slice(7),JSON.parse(x.v)])),mailReady:!!(env.BREVO_API_KEY&&Number(await store.get('brevoFolder'))),mailLog:Object.fromEntries(sent.results.map(a=>[a.k.slice(9),a.v.startsWith("{")?JSON.parse(a.v):a.v])),rev:state?.rev||0,rows:state?JSON.parse(state.v):[],inbox:inbox.results.map(r=>({...JSON.parse(r.v),id:r.k}))})
 }
 if(op==='savecrm'){
  const {rows,rev}=await req.json(),v=JSON.stringify(rows)
