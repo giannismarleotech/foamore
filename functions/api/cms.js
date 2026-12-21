@@ -33,6 +33,20 @@ async function setupMarketing(){
  await store.set('brevoSetup','ready')
  }catch(e){await store.set('brevoSetup',step+' '+(Number(e.message)||'error'))}
 }
+if(op==='nieuwsbrief'){
+ const html=(body,status=200)=>new Response('<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nieuwsbrief · Foamoré Detailing</title><style>body{background:#101010;color:#faf8f3;font:17px/1.5 system-ui;margin:0;padding:7vh 6vw}main{max-width:440px;margin:auto}b,a{color:#dfbf84}b{letter-spacing:3px}input[type=email],button{display:block;width:100%;padding:14px;border:1px solid #736449;border-radius:10px;font:inherit;box-sizing:border-box;margin:10px 0 20px}button{background:#dfbf84;cursor:pointer;font-weight:650}input[type=checkbox]{width:19px;height:19px;vertical-align:middle}</style><main><b>FOAMORÉ DETAILING</b>'+body+'<p><a href="https://foamoredetailing.be/">Terug naar Foamoré</a></p></main></html>',{status,headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"}})
+ const form='<h1>Nieuws uit de werkplaats</h1><p>Ontvang onderhoudstips voor je wagen en acties van Foamoré.</p><form method="post" action="/api/cms?op=nieuwsbrief"><label>E-mailadres<input type="email" name="email" autocomplete="email" required maxlength="254"></label><input hidden name="website"><label><input type="checkbox" name="toestemming" value="ja" required> Ik wil de nieuwsbrief van Foamoré Detailing ontvangen. Ik kan me via elke mail uitschrijven.</label><button>Inschrijven</button></form>'
+ if(req.method==='GET')return html(form)
+ if(req.method!=='POST'||req.headers.get('origin')!==url.origin||!req.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')||Number(req.headers.get('content-length')||9999)>2048)return reply({},403)
+ const data=await req.formData(),email=String(data.get('email')||'').trim().toLowerCase()
+ if(data.get('website')||data.get('toestemming')!=='ja'||email.length>254||!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email))return html('<p>Controleer je e-mailadres en vink de toestemming aan.</p>'+form,400)
+ const now=new Date(),date=now.toLocaleDateString('sv-SE',{timeZone:'Europe/Brussels'})
+ const key='inbox/news-'+digest(email),ip=digest(date+'|'+req.headers.get('cf-connecting-ip'))
+ const v=JSON.stringify({naam:email,email,date,dienst:'Nieuwsbrief',bericht:'Inschrijving via website met toestemming op '+now.toISOString()+'. Controleer het adres vóór activatie.',ip})
+ const result=await stmt("INSERT OR IGNORE INTO studio(k,v) SELECT ?,? WHERE (SELECT COUNT(*) FROM studio WHERE k GLOB 'inbox/news-*' AND json_extract(v,'$.ip')=?)<8",key,v,ip).run()
+ if(!result.meta.changes&&!await store.get(key))return html('<h1>Probeer het later opnieuw</h1>',429)
+ return html('<h1>Bedankt!</h1><p>Je aanvraag voor de nieuwsbrief is ontvangen.</p>')
+}
 if(op==='live'){
  if(env.BREVO_API_KEY&&(await store.get('brevoSetup'))==='pending')waitUntil(setupMarketing())
  return reply(await read('live')||{})
