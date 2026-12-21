@@ -419,6 +419,9 @@ function draw(){
  more.innerHTML='<article><h3>Voorraadbewegingen</h3>'+table(['Product','Datum','Beweging','Aantal','Opdracht','Waarde'],all.filter(r=>['Aanvulling','Verbruik'].includes(r.status)).map(r=>[rowlink(r,by(r.material)?.name),esc(r.date),r.status,r.qty,esc(by(r.job)?.name),cash(r.qty*r.unitPrice)]))+'<p>Voorraadwaarde op basis van de huidige eenheidsprijs. Verbruik telt aan het tarief bij registratie zodra de opdracht afgewerkt is. Boek aankopen niet ook als losse onkosten.</p></article>'
  }
  if(tab===10){
+ const blankMail=()=>special({status:'Campagne',name:'',notes:'',photo:'',url:'',cta:''})
+ if($('add')){$('add').textContent='+ Zelf een mail maken';$('add').onclick=blankMail}
+ else btn('+ Zelf een mail maken',blankMail)
  btn('+ Klant toevoegen',()=>special({status:'Klant'}))
  btn('Klanten beheren',()=>{tab=2;draw()})
  btn('Ontvangers CSV · '+audience().length,()=>csv('Nieuwsbrief',[['EMAIL'],...audience().map(e=>[e])]))
@@ -469,7 +472,7 @@ Laat me weten wanneer je de foto’s wilt nemen. Dan bekijken we samen de planni
 
 Groetjes, Joeri`]
  ]
- more.innerHTML='<article><h3>E-mailsjablonen</h3><p>Kies een voorbeeld. Pas tekst en foto aan, kies je ontvangers en controleer je mail vóór verzending.</p><div id="mailChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px"></div></article><article><h3>Nieuwsbrief · '+audience().length+' adressen</h3><p>'+(mailReady?'Verzenden vanuit het CRM · maximaal 35 adressen per campagne.':'Verzenden is momenteel niet beschikbaar. Je kunt wel concepten bewaren.')+' Alleen klanten met toestemming op hun klantfiche komen in aanmerking. De streefdatum is een geheugensteun. Je verstuurt zelf.</p></article>'
+ more.innerHTML='<article><h3>E-mailsjablonen</h3><p>Start bovenaan met een lege mail of kies hieronder een voorbeeld.</p><div id="mailChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px"></div></article><article><h3>Nieuwsbrief · '+audience().length+' adressen</h3><p>'+(mailReady?'Verzenden vanuit het CRM · maximaal 35 adressen per campagne.':'Verzenden is momenteel niet beschikbaar. Je kunt wel concepten bewaren.')+' Alleen klanten met toestemming op hun klantfiche komen in aanmerking. De streefdatum is een geheugensteun. Je verstuurt zelf.</p></article>'
  for(const [label,name,notes] of templates){
  const tile=document.createElement('button')
  tile.type='button'
@@ -560,7 +563,7 @@ function special(r,review=false){
  if(['Uren','Verbruik'].includes(k))fields+=select('job','Boeking',jobs())
  if(k==='Uren')fields+=input('name','Medewerker','text','Joeri')+input('start','Start van het werk','time','09:00')+input('stop','Einde van het werk','time','10:00')+input('pause','Pauze in minuten','number',0)
  if(['Verbruik','Aanvulling'].includes(k))fields+=select('material','Materiaal',kind('Materiaal'))+input('qty','Aantal eenheden')
- if(k==='Campagne')fields+=input('name','Onderwerp','text','Een frisse start voor je wagen')+input('photo','Foto (https)','url','https://foamoredetailing.be/img/hero/cayenne-studio-m-optimized.webp',false)+input('url','Afspraaklink','url','https://foamoredetailing.be/') 
+ if(k==='Campagne')fields+=input('name','Onderwerp','text','Een frisse start voor je wagen')+input('photo','Foto (https)','url','https://foamoredetailing.be/img/hero/cayenne-studio-m-optimized.webp',false)+input('url','Knoplink (optioneel, https://)','url','https://foamoredetailing.be/',false)+input('cta','Knoptekst (optioneel)','text','Plan je afspraak',false) 
  d.innerHTML='<form><div class="bar"><h3>'+k+'</h3><button type="button" id="cancelbiz">Sluiten</button></div><div class="fields">'+fields+'</div><label>'+(k==='Campagne'?'E-mailtekst':'Notities')+'<textarea rows="4" name="notes">'+esc(r.notes??(k==='Campagne'?'Zin om je wagen weer te laten blinken? Ontdek onze behandelingen en plan je volgende bezoek.':''))+'</textarea></label><div class="actions"><button class="gold">Bewaren</button>'+(r.id?'<button type="button" id="removebiz">Verwijder</button>':'')+'</div><div id="previewbiz"></div></form>'
  d.showModal();d.scrollTop=0;$('cancelbiz').onclick=()=>d.close()
  if(mailLog[r.id]){d.querySelectorAll('input,textarea,.gold,#removebiz').forEach(b=>b.disabled=true)}
@@ -622,15 +625,15 @@ function special(r,review=false){
  f.querySelector('.gold').textContent='Concept bewaren'
  if(!mailReady)area.insertAdjacentHTML('beforeend','<p>Verzending tijdelijk niet beschikbaar.</p>')
  }
- function html(){const a=get();if(!a.url.startsWith('https://')||a.photo&&!a.photo.startsWith('https://'))return ''
- return `<div style="background:#171715;color:white;text-align:center;padding:26px;font:16px/1.6 Arial;max-width:560px;margin:20px auto"><div style="color:#dfbf84;letter-spacing:4px">FOAMORÉ DETAILING</div><h2>${esc(a.name)}</h2>${a.photo?'<img width="100%" alt="Foamoré" src="'+esc(a.photo)+'">':''}<p style="color:#eee">${esc(a.notes).replaceAll('\n','<br>')}</p><a style="display:inline-block;background:#dfbf84;color:#111;padding:12px 20px" href="${esc(a.url)}">Plan je afspraak</a><p style="font-size:12px;color:#ccc">Foamoré Detailing · Nerenweg 41, 9270 Laarne<br><a style="color:#dfbf84" href="{{ unsubscribe }}">Uitschrijven</a></p></div>`}
+ function html(){const a=get();if(a.url&&!a.url.startsWith('https://')||a.photo&&!a.photo.startsWith('https://'))return ''
+ return `<div style="background:#171715;color:white;text-align:center;padding:26px;font:16px/1.6 Arial;max-width:560px;margin:20px auto"><div style="color:#dfbf84;letter-spacing:4px">FOAMORÉ DETAILING</div><h2>${esc(a.name)}</h2>${a.photo?'<img width="100%" alt="Foamoré" src="'+esc(a.photo)+'">':''}<p style="color:#eee">${esc(a.notes).replaceAll('\n','<br>')}</p>${a.url?`<a style="display:inline-block;background:#dfbf84;color:#111;padding:12px 20px" href="${esc(a.url)}">${esc(a.cta.trim()||"Plan je afspraak")}</a>`:""}<p style="font-size:12px;color:#ccc">Foamoré Detailing · Nerenweg 41, 9270 Laarne<br><a style="color:#dfbf84" href="{{ unsubscribe }}">Uitschrijven</a></p></div>`}
  if(!log&&mailReady){
  action('Controleer en verstuur',async()=>{
  if(!f.reportValidity())return
  const a=get(),addresses=[...selected],count=addresses.length
  if(!count)return alert('Kies minstens één ontvanger.')
  if(!html()||!a.notes.trim()||!a.name.trim())return alert('Controleer het onderwerp, de tekst en de https-links.')
- if(!r.id||JSON.stringify(addresses)!==JSON.stringify(r.recipients)||['name','notes','url','photo','date'].some(k=>a[k]!==r[k])){
+ if(!r.id||JSON.stringify(addresses)!==JSON.stringify(r.recipients)||['name','notes','url','photo','date','cta'].some(k=>a[k]!==r[k])){
  review=true;f.requestSubmit();return
  }
  const body=html()
@@ -645,9 +648,18 @@ function special(r,review=false){
  send.className='gold'
  if(review){send.textContent='Nu verzenden · '+selected.size;send.scrollIntoView({block:'center'});note('Concept bewaard. Controleer je ontvangers en bevestig de verzending.')}
  }
- action('Voorbeeld',()=>{$('previewbiz').innerHTML=html()||'Gebruik https-links.'})
+ const preview=$('previewbiz')
+ preview.style.overflowWrap='anywhere'
+ const renderMail=()=>{preview.innerHTML=html()||'Gebruik https-links voor je foto en knop.'}
+ f.elements.notes.rows=8
+ f.elements.notes.placeholder='Schrijf je bericht hier…'
+ f.elements.name.placeholder='Onderwerp van je mail'
+ f.elements.photo.placeholder='https://…'
+ f.elements.cta.placeholder='Bijvoorbeeld Vraag een offerte'
+ for(const key of ['notes','name','cta','url','photo'])f.elements[key].addEventListener(key==='photo'?'change':'input',renderMail)
+ action('Voorbeeld',()=>{renderMail();preview.scrollIntoView({block:'start'})})
  action('HTML downloaden',()=>{if(html())download('Foamore.html','text/html','<!doctype html><meta charset="utf-8">'+html())})
- $('previewbiz').innerHTML=html()
+ renderMail()
  }
  f.onsubmit=e=>{
  e.preventDefault();const a={price:0,hours:0,cost:0,extra:0,...get(),id:r.id||crypto.randomUUID()}
