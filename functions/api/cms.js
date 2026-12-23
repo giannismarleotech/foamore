@@ -1,5 +1,13 @@
 import {createHash,randomUUID} from 'node:crypto'
 const digest=x=>createHash("sha256").update(x).digest("hex")
+async function foamDomainReady(env){
+ if(!env.BREVO_API_KEY)return false
+ try{
+  const res=await fetch('https://api.brevo.com/v3/senders/domains',{headers:{'api-key':env.BREVO_API_KEY,accept:'application/json'},signal:AbortSignal.timeout(3500)})
+  if(!res.ok)return false
+  return (await res.json()).domains.some(d=>d.domain_name==='foamoredetailing.be'&&d.authenticated===true&&d.verified===true)
+ }catch{return false}
+}
 const foamSender={name:'Foamoré Detailing',email:'info@foamoredetailing.be'}
 const foamIdentity={sender:foamSender,replyTo:foamSender.email}
 function verifyBrand(...fields){
@@ -175,6 +183,7 @@ if(op==='campaign'){
  const eligible=[...new Set(contacts.filter(a=>a.optin==='Ja').map(email))].filter(e=>!contacts.some(a=>email(a)===e&&a.optin!=='Ja'))
  if(!campaign||!Array.isArray(addresses)||addresses.length!==new Set(addresses).size||!addresses.every(e=>eligible.includes(e)&&/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(e))||JSON.stringify(addresses)!==JSON.stringify(campaign.recipients)||!addresses.length||count!==addresses.length||addresses.length>500||typeof html!=='string'||!html.includes('{{ unsubscribe }}')||html.length>60000)return reply({},400)
  try{verifyBrand(campaign.name,html)}catch{return reply({error:'Controleer de merknaam en links in deze Foamoré-mail.'},400)}
+ if(!await foamDomainReady(env))return reply({error:'Verzending gestopt. Verifieer foamoredetailing.be in Brevo.'},503)
  const snapshot={recipients:addresses.map(e=>({email:e,name:contacts.find(a=>email(a)===e).name})),time:new Date().toISOString()}
  const key='campaign/'+id
  const lock=await stmt("INSERT OR IGNORE INTO studio(k,v) VALUES(?,?)",key,JSON.stringify({...snapshot,status:'processing'})).run()
@@ -236,6 +245,7 @@ if(op==='review-preview'||op==='review-send'){
  if(previous)return reply({log:previous})
  if(op==='review-preview')return reply({email,subject,html})
  if(confirmed!==true||email!==to)return reply({},400)
+ if(!await foamDomainReady(env))return reply({error:'Verzending gestopt. Verifieer foamoredetailing.be in Brevo.'})
  const folderId=Number(await store.get('brevoFolder'))
  if(!env.BREVO_API_KEY||!folderId)return reply({},503)
  const log={email,name,time:new Date().toISOString(),status:'processing'}
@@ -271,7 +281,7 @@ if(op==='crm'){
  const sent=await stmt("SELECT k,v FROM studio WHERE k LIKE ?","campaign/%").all()
  const state=await stmt("SELECT v,rev FROM studio WHERE k='crm'").first()
  const inbox=await stmt("SELECT k,v FROM studio WHERE k LIKE 'inbox/%' ORDER BY rowid DESC LIMIT 500").all()
- return reply({reviews:Object.fromEntries(reviews.results.map(x=>[x.k.slice(7),JSON.parse(x.v)])),mailReady:!!(env.BREVO_API_KEY&&Number(await store.get('brevoFolder'))),mailLog:Object.fromEntries(sent.results.map(a=>[a.k.slice(9),a.v.startsWith("{")?JSON.parse(a.v):a.v])),rev:state?.rev||0,rows:state?JSON.parse(state.v):[],inbox:inbox.results.map(r=>({...JSON.parse(r.v),id:r.k}))})
+ return reply({reviews:Object.fromEntries(reviews.results.map(x=>[x.k.slice(7),JSON.parse(x.v)])),mailReady:!!(env.BREVO_API_KEY&&Number(await store.get('brevoFolder'))&&await foamDomainReady(env)),mailLog:Object.fromEntries(sent.results.map(a=>[a.k.slice(9),a.v.startsWith("{")?JSON.parse(a.v):a.v])),rev:state?.rev||0,rows:state?JSON.parse(state.v):[],inbox:inbox.results.map(r=>({...JSON.parse(r.v),id:r.k}))})
 }
 if(op==='savecrm'){
  const {rows,rev}=await req.json(),v=JSON.stringify(rows)
