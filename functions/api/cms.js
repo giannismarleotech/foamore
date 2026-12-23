@@ -1,5 +1,18 @@
 import {createHash,randomUUID} from 'node:crypto'
 const digest=x=>createHash("sha256").update(x).digest("hex")
+const foamSender={name:'Foamoré Detailing',email:'info@foamoredetailing.be'}
+const foamIdentity={sender:foamSender,replyTo:foamSender.email}
+function verifyBrand(...fields){
+ const visible=fields.join(' ').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/&euml;|&#235;|&#xeb;|%c3%ab/gi,'e')
+ if(/maelys|maëlys|{{\s*(?:account|organization|sender)\b/i.test(visible))throw Error('Unexpected campaign brand')
+}
+async function checkFoamDraft(env,id){
+ const res=await fetch('https://api.brevo.com/v3/emailCampaigns/'+encodeURIComponent(id),{headers:{'api-key':env.BREVO_API_KEY,accept:'application/json'}})
+ if(!res.ok)throw Error('Cannot verify campaign')
+ const draft=await res.json()
+ if(draft.id!==id||draft.status!=='draft'||draft.sender?.email!==foamSender.email||draft.sender?.name!==foamSender.name||draft.replyTo!==foamSender.email||!draft.htmlContent)throw Error('Unexpected campaign identity')
+ verifyBrand(draft.subject,draft.htmlContent,draft.header,draft.footer,draft.previewText)
+}
 function foamMail({title,body,photo,link,button,category,sign}){
  return `<div style="max-width:580px;margin:16px auto;text-align:left;background:#f8f6f1;color:#242321;font:16px/1.6 Arial,sans-serif;overflow-wrap:anywhere;border-radius:12px;overflow:hidden">
 <div style="background:#111213;text-align:center;padding:21px 12px 18px;border-top:3px solid #d5b16a"><div style="font:normal 25px Georgia,serif;color:#ead19a;letter-spacing:4px">FOAMORÉ</div><div style="font:10px Arial,sans-serif;color:#f5eee0;letter-spacing:5px;margin-top:5px">DETAILING</div></div>
@@ -161,6 +174,7 @@ if(op==='campaign'){
  const contacts=rows.filter(a=>a.status==='Klant'&&a.email),email=a=>a.email.trim().toLowerCase()
  const eligible=[...new Set(contacts.filter(a=>a.optin==='Ja').map(email))].filter(e=>!contacts.some(a=>email(a)===e&&a.optin!=='Ja'))
  if(!campaign||!Array.isArray(addresses)||addresses.length!==new Set(addresses).size||!addresses.every(e=>eligible.includes(e)&&/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(e))||JSON.stringify(addresses)!==JSON.stringify(campaign.recipients)||!addresses.length||count!==addresses.length||addresses.length>500||typeof html!=='string'||!html.includes('{{ unsubscribe }}')||html.length>60000)return reply({},400)
+ try{verifyBrand(campaign.name,html)}catch{return reply({error:'Controleer de merknaam en links in deze Foamoré-mail.'},400)}
  const snapshot={recipients:addresses.map(e=>({email:e,name:contacts.find(a=>email(a)===e).name})),time:new Date().toISOString()}
  const key='campaign/'+id
  const lock=await stmt("INSERT OR IGNORE INTO studio(k,v) VALUES(?,?)",key,JSON.stringify({...snapshot,status:'processing'})).run()
@@ -191,8 +205,9 @@ if(op==='campaign'){
    }
    if(!ready)throw Error('Incomplete import')
   }
-  const c=await post('emailCampaigns',{name:'Foamoré '+campaign.date+' '+id.slice(-6),subject:campaign.name,sender:{name:'Foamoré Detailing',email:'info@foamoredetailing.be'},htmlContent:html,recipients:{listIds:[list.id]}})
+  const c=await post('emailCampaigns',{name:'Foamoré '+campaign.date+' '+id.slice(-6),subject:campaign.name,...foamIdentity,htmlContent:html,recipients:{listIds:[list.id]}})
   if(!c.id)throw Error()
+  await checkFoamDraft(env,c.id)
   if((await stmt("SELECT rev FROM studio WHERE k='crm'").first()).rev!==rev)throw Error()
   sending=true
   await post('emailCampaigns/'+c.id+'/sendNow')
@@ -238,7 +253,8 @@ if(op==='review-preview'||op==='review-send'){
  await api('contacts',{email,listIds:[list.id],updateEnabled:true})
  const check=await api('contacts/lists/'+list.id+'/contacts?limit=2')
  if(check.count!==1||check.contacts.length!==1||check.contacts[0].email.toLowerCase()!==email||check.contacts[0].emailBlacklisted)throw Error()
- const campaign=await api('emailCampaigns',{name:'Foamoré review '+list.id,subject,sender:{name:'Foamoré Detailing',email:'info@foamoredetailing.be'},htmlContent:html,recipients:{listIds:[list.id]}})
+ const campaign=await api('emailCampaigns',{name:'Foamoré review '+list.id,subject,...foamIdentity,htmlContent:html,recipients:{listIds:[list.id]}})
+ await checkFoamDraft(env,campaign.id)
  if(!campaign.id||(await stmt("SELECT rev FROM studio WHERE k='crm'").first()).rev!==rev)throw Error()
  sending=true
  await api('emailCampaigns/'+campaign.id+'/sendNow')
