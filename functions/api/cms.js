@@ -144,7 +144,14 @@ if(op==='inquiry'){
 const ttl=op==='login'&&url.searchParams.get('remember')==='1'?2592000:28800
 const cookie=v=>({'Set-Cookie':'__Host-studio='+v+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(v?ttl:0)})
 if(op==='login'){
- if(digest(await req.text())!==await store.get("auth"))return reply({},401)
+ const login=await req.json().catch(()=>null)
+ if(login?.email?.toLowerCase?.()!=='info@foamoredetailing.be'||typeof login.password!=='string'||login.password.length>256)return reply({},401)
+ const [salt,expected]=(await store.get('authV2')||'').split('.')
+ if(!expected)return reply({},503)
+ const enc=new TextEncoder()
+ const material=await crypto.subtle.importKey('raw',enc.encode(login.password),'PBKDF2',false,['deriveBits'])
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:100000,hash:'SHA-256'},material,256)
+ if(digest(Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,'0')).join(''))!==digest(expected))return reply({},401)
  const token=randomUUID()+randomUUID()
  await store.setJSON('sessions/'+digest(token),Date.now()+ttl*1000)
  return reply({},200,cookie(token))

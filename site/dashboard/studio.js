@@ -3,7 +3,7 @@ let data={},saved={},live={},items=[],timer,busy=false
 function note(t){if(/^(Bewaard|Website gepubliceerd|Concept bewaard|Campagne aanvaard)/.test(t))feedback.play('ok');$('msg').hidden=false;$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,4200)}
 async function call(op,body=''){
  const r=await fetch(api+op+(op==='login'&&$('remember').checked?'&remember=1':''),{method:'POST',body})
- if(r.status===401){document.querySelectorAll('dialog[open]').forEach(d=>d.close());$('login').hidden=false;$('app').hidden=true;throw Error(op==='login'?'Controleer je toegangscode.':'Meld je opnieuw aan.')}
+ if(r.status===401){document.querySelectorAll('dialog[open]').forEach(d=>d.close());$('login').hidden=false;$('app').hidden=true;throw Error(op==='login'?'Controleer je e-mailadres en wachtwoord.':'Meld je opnieuw aan.')}
  if(!r.ok)feedback.play('error');if(!r.ok)throw Error('Actie mislukt. Probeer opnieuw ('+r.status+').')
  return r.json()
 }
@@ -19,7 +19,7 @@ async function init(){
  live=r.live||{};saved=r.draft||live;data={...saved}
  $('login').hidden=true;$('app').hidden=false;change();$('business').click()
 }
-$('login').onsubmit=async e=>{e.preventDefault();await call('login',$('pw').value.trim());$('pw').value='';await init()}
+$('login').onsubmit=async e=>{e.preventDefault();await call('login',JSON.stringify({email:$('accountEmail').value.trim(),password:$('pw').value}));$('pw').value='';await init()}
 $('exit').onclick=async()=>{if(!equal(data,saved)&&!confirm('Niet-opgeslagen wijzigingen verlaten?'))return;await call('logout');window.onbeforeunload=null;location.reload()}
 async function persist(publish){
  if(busy)return note('Even wachten tot het opslaan klaar is.')
