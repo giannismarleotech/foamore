@@ -2,11 +2,22 @@ import {createHash,randomUUID} from 'node:crypto'
 const digest=x=>createHash("sha256").update(x).digest("hex")
 async function foamDomainReady(env){
  if(!env.BREVO_API_KEY)return false
- try{
-  const res=await fetch('https://api.brevo.com/v3/senders/domains',{headers:{'api-key':env.BREVO_API_KEY,accept:'application/json'},signal:AbortSignal.timeout(3500)})
-  if(!res.ok)return false
-  return (await res.json()).domains.some(d=>d.domain_name==='foamoredetailing.be'&&d.authenticated===true&&d.verified===true)
- }catch{return false}
+ const domain='foamoredetailing.be'
+ const status=[]
+ for(const suffix of ['/'+domain,'']){
+  try{
+   const res=await fetch('https://api.brevo.com/v3/senders/domains'+suffix,{headers:{'api-key':env.BREVO_API_KEY,accept:'application/json'},signal:AbortSignal.timeout(7000)})
+   if(!res.ok){status.push(res.status);continue}
+   const data=await res.json()
+   const d=suffix?data:(data.domains||[]).find(x=>(x.domain_name||x.domainName||x.name||x.domain)===domain)
+   const correct=d&&(d.domain_name||d.domainName||d.name||d.domain||domain)===domain
+   if(correct&&d.authenticated===true&&d.verified===true)return true
+   status.push({found:!!correct,keys:Object.keys(d||data).slice(0,12),auth:d?.authenticated===true,verified:d?.verified===true})
+   if(correct&&d.authenticated===false)break
+  }catch(e){status.push(e.name)}
+ }
+ await env.DB.prepare("INSERT OR REPLACE INTO studio(k,v) VALUES('mailDomainFailure',?)").bind(JSON.stringify({time:new Date().toISOString(),status})).run().catch(()=>{})
+ return false
 }
 const foamSender={name:'Foamoré Detailing',email:'info@foamoredetailing.be'}
 const foamIdentity={sender:foamSender,replyTo:foamSender.email}
