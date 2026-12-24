@@ -1,5 +1,6 @@
 ;(()=>{
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const mailPhotos=["porsche-achterzijde","corvette-front-optimized","jaguar-ftype-optimized","bmw-werkplaats-01","cayenne-studio-optimized","ferrari-interieur-optimized","porsche-werkplaats-01"]
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Brussels'})
 const cash=x=>x.toLocaleString('nl-BE',{style:'currency',currency:'EUR'}),sum=(a,f)=>a.reduce((s,r)=>s+f(r),0),cost=r=>r.cost+r.extra,margin=r=>r.price-cost(r)
 const tabs=['Dashboard','Boekingen','Klanten','Onkosten','Aanvragen','Koppelingen','Inkomsten','Winst & analyse','Uurregistratie','Voorraad & materialen','E-mailmarketing','Rapporten','Websitestatistieken','Herinneringen','Taken'],states=['Aanvraag','Gepland','Afgewerkt','Uitgave','Geannuleerd']
@@ -424,6 +425,7 @@ function draw(){
  if(tab===1){const help=document.createElement('p');help.textContent='Zet een boeking op Afgewerkt en bewaar. Kies daarna bij de status ★ Review aanvragen.';root.before(help)}
  if(tab===2||tab===10)btn('Klanten importeren',customerImport)
  if(tab===10){
+ btn('+ E-mailadressen',addEmails)
  const blankMail=()=>special({status:'Campagne',name:'',notes:'',photo:'',url:'',cta:''})
  if($('add')){$('add').textContent='+ Zelf een mail maken';$('add').onclick=blankMail}
  else btn('+ Zelf een mail maken',blankMail)
@@ -475,18 +477,28 @@ Joeri van Foamoré`],
 
 Laat me weten wanneer je de foto’s wilt nemen. Dan bekijken we samen de planning.
 
-Groetjes, Joeri`]
+Groetjes, Joeri`],
+ ['Winteronderhoud','Strooizout op je wagen?',`Na een paar winterritten blijft er vaak een grijze laag achter op de lak, de velgen en in de wielkasten.
+
+Ik reinig je wagen met de hand en besteed extra aandacht aan de plekken waar vuil zich ophoopt. Stuur me gerust een foto van je wagen voor advies.
+
+Groetjes, Joeri`],
+ ['Nieuwe wagen','Je nieuwe wagen ophalen in de komende weken?',`Een nieuwe wagen wil je graag zo houden. Met beschermfolie op de voorbumper, spiegels of motorkap bescherm je net de delen die onderweg veel steenslag opvangen.
+
+Vertel me welk model je hebt besteld en hoe je de wagen gebruikt. Dan bekijken we samen welke delen je het best laat beschermen.
+
+Joeri van Foamoré`]
  ]
  more.innerHTML='<article><h3>E-mailsjablonen</h3><p>Start bovenaan met een lege mail of kies hieronder een voorbeeld.</p><div id="mailChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px"></div></article><article><h3>Nieuwsbrief · '+audience().length+' adressen</h3><p>'+(mailReady?'Verzenden vanuit het CRM · maximaal 500 adressen per campagne.':'Verzenden is momenteel niet beschikbaar. Je kunt wel concepten bewaren.')+' Alleen klanten met toestemming op hun klantfiche komen in aanmerking. De streefdatum is een geheugensteun. Je verstuurt zelf.</p></article>'
- const photos=["porsche-achterzijde","corvette-front-optimized","jaguar-ftype-optimized","bmw-werkplaats-01","cayenne-studio-optimized","ferrari-interieur-optimized","porsche-werkplaats-01"]
- const destinations=['/#diensten','/car-detailing/#car-reset','/lakcorrectie/','/keramische-coating/','/ppf/','/ppf/#interieur-ppf','/car-detailing/#resale-boost']
- const buttons=['Bekijk onze behandelingen','Ontdek Car Reset','Bekijk lakcorrectie','Vergelijk de coatings','Ontdek PPF','Bekijk interieur-PPF','Ontdek Resale Boost']
+ const photos=[...mailPhotos,'bmw-werkplaats-01','cayenne-studio-optimized']
+ const destinations=['/#diensten','/car-detailing/#car-reset','/lakcorrectie/','/keramische-coating/','/ppf/','/ppf/#interieur-ppf','/car-detailing/#resale-boost','/car-detailing/','/ppf/']
+ const buttons=['Bekijk onze behandelingen','Ontdek Car Reset','Bekijk lakcorrectie','Vergelijk de coatings','Ontdek PPF','Bekijk interieur-PPF','Ontdek Resale Boost','Bekijk de behandelingen','Ontdek beschermfolie']
  for(const [i,[label,name,notes]] of templates.entries()){
  const photo='https://foamoredetailing.be/img/w/'+photos[i]+'.webp'
  const tile=document.createElement('button')
  tile.type='button'
  tile.style.cssText='display:block;width:100%;height:auto;text-align:left;white-space:normal;padding:0;overflow:hidden;line-height:1.45;background:#202021;color:#fff;border:1px solid #49433a;border-radius:12px'
- tile.innerHTML='<img loading="lazy" alt="" src="'+photo+'" style="display:block;width:100%;height:100px;object-fit:cover"><span style="display:block;padding:14px"><strong style="color:#e8c789">'+esc(label)+' ↗</strong><br>'+esc(name)+'</span>'
+ tile.innerHTML='<img loading="lazy" alt="" src="'+photo+'" style="display:block;width:100%;height:128px;object-fit:cover"><span style="display:block;padding:14px"><strong style="color:#e8c789">'+esc(label)+'</strong><br>'+esc(name)+'<span style="display:block;color:#e8c789;font-size:13px;margin-top:12px">Gebruik sjabloon →</span></span>'
  tile.onclick=()=>special({status:'Campagne',name,notes,photo,category:label,cta:buttons[i],url:'https://foamoredetailing.be'+destinations[i]})
  $('mailChoices').append(tile)
  }
@@ -563,15 +575,42 @@ Groetjes, Joeri`]
 }
 function foamMail({title,body,photo,link,button,category,sign}){
  return `<div style="max-width:580px;margin:16px auto;text-align:left;background:#f8f6f1;color:#242321;font:16px/1.6 Arial,sans-serif;overflow-wrap:anywhere;border-radius:12px;overflow:hidden">
-<div style="background:#111213;text-align:center;padding:21px 12px 18px;border-top:3px solid #d5b16a"><div style="font:normal 25px Georgia,serif;color:#ead19a;letter-spacing:4px">FOAMORÉ</div><div style="font:10px Arial,sans-serif;color:#f5eee0;letter-spacing:5px;margin-top:5px">DETAILING</div></div>
-${photo?'<img src="'+photo+'" width="580" alt="Foamoré Detailing" style="display:block;width:100%;max-width:100%;height:auto;border:0">':''}
+<div style="background:#101112;text-align:center;padding:26px 12px 22px;border-bottom:3px solid #d5b16a"><div style="font:normal 25px Georgia,serif;color:#ead19a;letter-spacing:4px">FOAMORÉ</div><div style="font:10px Arial,sans-serif;color:#f5eee0;letter-spacing:5px;margin-top:5px">DETAILING · LAARNE</div></div>
+${photo?'<img src="'+photo+'" width="580" alt="Foamoré Detailing" style="display:block;width:100%;max-width:100%;height:auto;max-height:300px;object-fit:cover;border:0">':''}
 <div style="padding:26px 7% 30px">
 <div style="font:bold 11px/1.5 Arial,sans-serif;color:#805d25;text-transform:uppercase;letter-spacing:2px">${category}</div>
-<div style="font:normal 28px/1.17 Georgia,serif;color:#161719;margin:10px 0 20px">${title}</div>
+<div style="font:normal 30px/1.17 Georgia,serif;color:#161719;margin:10px 0 20px">${title}</div>
 <div style="font:16px/1.65 Arial,sans-serif;color:#343432">${body}</div>
-${link?'<div style="margin-top:24px"><a target="_blank" rel="noopener" style="display:inline-block;background:#e4c384;color:#161513;border-radius:7px;padding:14px 19px;font:bold 15px/1.4 Arial,sans-serif;text-decoration:none" href="'+link+'">'+button+' &nbsp;→</a></div>':''}
+${link?'<div style="margin-top:24px"><a target="_blank" rel="noopener" style="display:inline-block;background:#181818;color:#f7d797;border-radius:6px;padding:14px 19px;font:bold 15px/1.4 Arial,sans-serif;text-decoration:none" href="'+link+'">'+button+' &nbsp;→</a></div>':''}
 ${sign?'<div style="margin-top:23px;border-top:1px solid #d9d2c3;padding-top:16px;font:italic 20px Georgia,serif;color:#4f402a">'+sign+'</div>':''}</div>
 <div style="text-align:center;background:#171819;color:#dedbd4;font:13px/1.7 Arial,sans-serif;padding:20px 10px"><strong style="color:#e4c384">Foamoré Detailing</strong><br>Nerenweg 41, unit B4 · 9270 Laarne<br><a style="color:#eee" href="mailto:info@foamoredetailing.be">info@foamoredetailing.be</a><br><a style="color:#ccc" href="{{ unsubscribe }}">Uitschrijven</a></div></div>`
+}
+
+function readAddresses(raw){
+ const unique=new Set(raw.toLowerCase().split(/[\s,;]+/).filter(Boolean))
+ const invalid=[...unique].filter(e=>e.length>254||!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(e))
+ if(!unique.size||invalid.length)throw Error(invalid.length?'Controleer dit adres: '+invalid[0]:'Vul minstens één adres in.')
+ return [...unique]
+}
+function addEmails(){
+ const d=$('modal')
+ d.innerHTML='<div class="bar"><h3>E-mailadressen toevoegen</h3><button type="button">Sluiten</button></div><p>Plak één of meer adressen. Gebruik een komma, spatie of nieuwe regel. Bestaande klanten blijven ongewijzigd.</p><label>Adressen<textarea rows="6" placeholder="naam@voorbeeld.be"></textarea></label><label style="display:flex;align-items:center;gap:12px"><input type="checkbox" style="width:22px;flex:none">Alle nieuwe contacten hebben toestemming gegeven voor nieuwsbrieven.</label><p role="status"></p><button class="gold">Adressen bewaren</button>'
+ d.querySelector('button').onclick=()=>d.close()
+ const box=d.querySelector('textarea'),check=d.querySelector('input'),status=d.querySelector('p[role]'),submit=d.querySelector('.gold')
+ const known=new Set(kind('Klant').map(email))
+ function inspect(){
+ try{
+ const all=readAddresses(box.value),fresh=all.filter(e=>!known.has(e))
+ status.textContent=fresh.length+' nieuw · '+(all.length-fresh.length)+' bestaand · '+(check.checked?'met toestemming':'zonder nieuwsbrief')+'. Er wordt geen mail verstuurd.'
+ submit.disabled=!fresh.length;return fresh
+ }catch(e){status.textContent=e.message;submit.disabled=true;return []}
+ }
+ box.oninput=()=>{check.checked=false;inspect()};check.onchange=inspect;submit.disabled=true
+ submit.onclick=async()=>{const fresh=inspect();if(!fresh.length)return
+ submit.disabled=true
+ await save([...rows,...fresh.map(email=>({id:crypto.randomUUID(),date:today(),name:email,email,status:'Klant',source:'Handmatig',optin:check.checked?'Ja':'Nee',phone:'',car:'',notes:'',price:0,hours:0,cost:0,extra:0}))],()=>d.close())
+ submit.disabled=false}
+ d.showModal();box.focus()
 }
 function special(r,review=false){
  const k=r.status,d=$('modal'),num=['price','qty','min','unitPrice','pause']
@@ -613,6 +652,7 @@ function special(r,review=false){
  $('mailSummary').style.cssText='max-height:180px;overflow:auto';const list=$('mailPeople')
  if(!people.length)list.textContent=log?'Geen historisch overzicht beschikbaar.':'Voeg eerst een klant met e-mailadres en toestemming toe via Klanten.'
  const refresh=()=>{
+ if(review&&actions.querySelector('[data-send]'))actions.querySelector('[data-send]').textContent='Controleer en verstuur'
  $('mailCount').textContent=log?people.length:selected.size+' / 500'
  $('mailSummary').innerHTML=log?'':(saved.some(e=>!eligible.includes(e))?'<p>Een eerder gekozen adres is niet meer beschikbaar. Bewaar je selectie opnieuw.</p>':'')+Array.from(selected,e=>'<div style="padding:4px 0">'+esc(names.get(e))+' · '+esc(e)+'</div>').join('')
  }
@@ -644,14 +684,14 @@ function special(r,review=false){
  }
  $('pickNone').onclick=()=>{selected.clear();for(const b of list.querySelectorAll('input'))b.checked=false;refresh()}
  f.querySelector('.gold').textContent='Concept bewaren'
- if(!mailReady)area.insertAdjacentHTML('beforeend','<p>Verzending tijdelijk niet beschikbaar.</p>')
+ if(!mailReady)area.insertAdjacentHTML('beforeend','<p>De verzendkoppeling kon niet worden bevestigd. Open het CRM opnieuw. Je kunt je concept bewaren.</p>')
  }
- function html(){const a=get();if(a.url&&!a.url.startsWith('https://')||a.photo&&!a.photo.startsWith('https://'))return ''
+ function html(){const a={url:'',photo:'',notes:'',cta:'',...get()};if(a.url&&!a.url.startsWith('https://')||a.photo&&!a.photo.startsWith('https://'))return ''
  const safe=v=>esc(v).replaceAll('{','&#123;')
- const parts=a.notes.trim().split(/\n\s*\n/)
+ const parts=(a.notes||'').trim().split(/\n\s*\n/)
  const sign=parts.length>1&&/^(Groetjes|Tot binnenkort|Joeri van Foamoré)/.test(parts.at(-1))?parts.pop():''
  const format=t=>safe(t).replaceAll('\n','<br>')
- return foamMail({title:safe(a.name),body:parts.map(format).join('<br><br>'),category:safe(a.category||'Nieuws uit de werkplaats'),photo:safe(a.photo),link:safe(a.url),button:safe(a.cta.trim()||'Plan je afspraak'),sign:format(sign)})}
+ return foamMail({title:safe(a.name),body:parts.map(format).join('<br><br>'),category:safe(a.category||'Nieuws uit de werkplaats'),photo:safe(a.photo),link:safe(a.url),button:safe((a.cta||'').trim()||'Plan je afspraak'),sign:format(sign)})}
  if(!log&&mailReady){
  action('Controleer en verstuur',async()=>{
  if(!f.reportValidity())return
@@ -670,13 +710,56 @@ function special(r,review=false){
  }catch{send.textContent='Herlaad het CRM';alert('Verzending niet bevestigd. Herlaad het CRM en controleer de status voor je opnieuw probeert.')}
  })
  const send=actions.lastElementChild
- send.className='gold'
+ send.className='gold';send.dataset.send='yes'
  if(review){send.textContent='Nu verzenden · '+selected.size;send.scrollIntoView({block:'center'});note('Concept bewaard. Controleer je ontvangers en bevestig de verzending.')}
+ }
+
+ if(!log){
+ const test=document.createElement('section')
+ test.className='mailTest'
+ test.innerHTML='<strong>Testmail naar één adres</strong><p>Alleen dit adres krijgt de test. Je klantenlijst en selectie blijven ongewijzigd.</p><input aria-label="Testadres" placeholder="jouw@email.be" type="text" inputmode="email" autocomplete="off"><button type="button">Testmail versturen</button><div role="status" aria-live="polite"></div>'
+ area.before(test)
+ const addr=test.querySelector('input'),go=test.querySelector('button'),msg=test.querySelector('[role]')
+ addr.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go.click()}}
+ go.onclick=async()=>{
+ if(go.disabled)return
+ const a=get(),to=addr.value.trim().toLowerCase()
+ if(!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(to))return msg.textContent='Vul één geldig e-mailadres in.'
+ if(!f.reportValidity()||!html()||!a.notes.trim()||!a.name.trim())return msg.textContent='Vul onderwerp en tekst in en controleer je links.'
+ if(!confirm('Eén testmail sturen naar '+to+'?\nDe campagne wordt niet verstuurd.'))return
+ go.disabled=true;addr.disabled=true;msg.textContent='Testmail wordt verstuurd…'
+ try{
+ const res=await fetch(api+'mail-test',{method:'POST',body:JSON.stringify({to,name:a.name,notes:a.notes,category:a.category||'',url:a.url,photo:a.photo,cta:a.cta})})
+ const result=await res.json()
+ msg.textContent=res.ok&&result.accepted?'Testmail aanvaard voor '+to+'. Controleer je inbox en spam.':result.error||(res.status===401?'Meld je opnieuw aan.':'Geen bevestiging ontvangen.')
+ }catch{msg.textContent='Geen bevestiging. Controleer je inbox voordat je opnieuw probeert.'}
+ finally{go.disabled=false;addr.disabled=false}
+ }
  }
  const preview=$('previewbiz')
  preview.style.overflowWrap='anywhere'
  const renderMail=()=>{preview.innerHTML=html().replace('href="{{ unsubscribe }}"','aria-disabled="true"')||'Gebruik https-links voor je foto en knop.'}
+ f.classList.add('foamEditor')
+ f.querySelector('h3').textContent=log?'Campagne bekijken':'E-mail maken'
+ f.elements.name.maxLength=150;f.elements.notes.maxLength=9000
+ const toolbar=document.createElement('div')
+ toolbar.className='mailLook'
+ toolbar.innerHTML='<div><strong>Voorbeeld</strong> · info@foamoredetailing.be</div><button type="button">Mobiel</button><button type="button">Breed</button>'
+ preview.before(toolbar)
+ const modes=toolbar.querySelectorAll('button')
+ modes.forEach((b,i)=>b.onclick=()=>{preview.style.maxWidth=i?'620px':'360px';modes.forEach(m=>m.setAttribute('aria-pressed',String(m===b)))})
+ modes[1].click()
+ if(!log){
+ const choice=document.createElement('select')
+ choice.setAttribute('aria-label','Kies een werkplaatsfoto')
+ choice.innerHTML='<option value="">Kies een foto uit de werkplaats…</option>'+['Porsche','Corvette','Jaguar','BMW','Cayenne','Interieur','Atelier'].map((n,i)=>'<option value="'+(i+1)+'">'+n+'</option>').join('')+'<option value="none">Zonder foto</option>'
+ f.elements.photo.parentNode.append(choice)
+ choice.onchange=()=>{if(!choice.value)return;f.elements.photo.value=choice.value==='none'?'':'https://foamoredetailing.be/img/w/'+mailPhotos[Number(choice.value)-1]+'.webp';renderMail()}
+ f.elements.photo.addEventListener('input',()=>choice.value='')
+ }
+ if(r.id)action('Als nieuwe mail gebruiken',()=>{const {id,recipients,...copy}=get();d.close();special({...copy,date:today(),recipients:[]})})
  f.elements.notes.rows=8
+ f.elements.notes.required=true
  f.elements.notes.placeholder='Schrijf je bericht hier…'
  f.elements.name.placeholder='Onderwerp van je mail'
  f.elements.photo.placeholder='https://…'

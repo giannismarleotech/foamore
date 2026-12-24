@@ -3,3 +3,19 @@
 #panel.biz{display:grid;grid-template-columns:225px minmax(0,1fr);margin:0 auto;padding:0;max-width:1800px}.biz .desk{padding:24px 2.5%;min-width:0}.rail{background:#161614;border-right:1px solid #ffffff14;padding:28px 12px;min-height:calc(100vh - 80px)}.rail small{display:block;padding:10px 12px 24px}.rail button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:none;color:#ccc9c2;padding:10px;font-size:14px}.rail button span{font-size:18px;width:18px;color:#debe82}.rail button.chosen,.rail button:hover{background:#373023;color:#f4d8a2}.rail img{width:100%;height:160px;object-fit:cover;opacity:.65;mask-image:linear-gradient(transparent,#000 42%,transparent)}.biz .stats article{padding:15px;margin-bottom:0}.biz .stats strong{font-size:clamp(18px,1.8vw,32px);overflow-wrap:anywhere}.biz dialog{max-height:90dvh}.biz .link:hover{background:#443b2b}.biz .chartbox h3{margin:0}.biz .plot{height:150px}.biz #buttons{max-width:100%}.biz .fields{margin-bottom:14px}
 @media(max-width:970px){#panel.biz{display:block}.rail{min-height:0;display:grid;grid-template-columns:repeat(3,1fr);padding:6px}.rail button{padding:7px;line-height:1.25;font-size:12px;justify-content:center;text-align:center}.rail img,.rail small,.rail button span{display:none}.biz .desk{padding:14px}.biz .actions{gap:6px}.biz .stats{gap:7px}.biz .bar{gap:8px}.biz article{padding:12px}}
 @media print{header,.rail,.actions,button:not(.link),#msg{display:none!important}#panel.biz{display:block}.biz .scroll{overflow:visible}.biz table{font-size:10px}.biz article{break-inside:avoid}.biz *{color:black!important;background:white!important}.biz .split{display:none}.biz td,.biz th{padding:5px}.biz .stats strong{font-size:14px}}
+
+#modal:has(.foamEditor){width:min(780px,96vw);max-width:96vw;box-sizing:border-box}
+#modal .foamEditor :is(label,.fields,.actions,section){min-width:0;overflow-wrap:anywhere}
+#modal .foamEditor :is(input,textarea,select){max-width:100%;box-sizing:border-box;font-size:16px}
+#modal .foamEditor textarea{line-height:1.55;resize:vertical}
+#modal .mailTest{display:grid;grid-template-columns:1fr auto;gap:10px;padding:16px;background:#1e2125;border:1px solid #625539;border-radius:14px;margin:18px 0}
+#modal .mailTest :is(strong,p,div){grid-column:1/-1;margin:0}
+#modal .mailTest :is(strong,div){color:#f1d195}
+#modal .mailTest button,#modal .mailLook [aria-pressed=true]{color:#141414;background:#e6c88c}
+#modal .mailLook,#modal .foamEditor .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#modal .mailLook{padding-top:18px;border-top:1px solid #464646;margin-top:22px}
+#modal .mailLook div{flex:1 1 200px;overflow-wrap:anywhere}
+#modal .foamEditor button{white-space:normal;height:auto;min-height:44px;max-width:100%}
+#modal #previewbiz{width:100%;margin:auto}
+#mailChoices button:is(:hover,:focus-visible){outline:2px solid #dcb978;outline-offset:2px}
+@media(max-width:600px){#modal .mailTest,#modal .foamEditor .fields{grid-template-columns:minmax(0,1fr)}#modal .foamEditor .actions button{flex:1 1 140px}}

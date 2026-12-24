@@ -23,13 +23,13 @@ async function checkFoamDraft(env,id){
 }
 function foamMail({title,body,photo,link,button,category,sign}){
  return `<div style="max-width:580px;margin:16px auto;text-align:left;background:#f8f6f1;color:#242321;font:16px/1.6 Arial,sans-serif;overflow-wrap:anywhere;border-radius:12px;overflow:hidden">
-<div style="background:#111213;text-align:center;padding:21px 12px 18px;border-top:3px solid #d5b16a"><div style="font:normal 25px Georgia,serif;color:#ead19a;letter-spacing:4px">FOAMORÉ</div><div style="font:10px Arial,sans-serif;color:#f5eee0;letter-spacing:5px;margin-top:5px">DETAILING</div></div>
-${photo?'<img src="'+photo+'" width="580" alt="Foamoré Detailing" style="display:block;width:100%;max-width:100%;height:auto;border:0">':''}
+<div style="background:#101112;text-align:center;padding:26px 12px 22px;border-bottom:3px solid #d5b16a"><div style="font:normal 25px Georgia,serif;color:#ead19a;letter-spacing:4px">FOAMORÉ</div><div style="font:10px Arial,sans-serif;color:#f5eee0;letter-spacing:5px;margin-top:5px">DETAILING · LAARNE</div></div>
+${photo?'<img src="'+photo+'" width="580" alt="Foamoré Detailing" style="display:block;width:100%;max-width:100%;height:auto;max-height:300px;object-fit:cover;border:0">':''}
 <div style="padding:26px 7% 30px">
 <div style="font:bold 11px/1.5 Arial,sans-serif;color:#805d25;text-transform:uppercase;letter-spacing:2px">${category}</div>
-<div style="font:normal 28px/1.17 Georgia,serif;color:#161719;margin:10px 0 20px">${title}</div>
+<div style="font:normal 30px/1.17 Georgia,serif;color:#161719;margin:10px 0 20px">${title}</div>
 <div style="font:16px/1.65 Arial,sans-serif;color:#343432">${body}</div>
-${link?'<div style="margin-top:24px"><a target="_blank" rel="noopener" style="display:inline-block;background:#e4c384;color:#161513;border-radius:7px;padding:14px 19px;font:bold 15px/1.4 Arial,sans-serif;text-decoration:none" href="'+link+'">'+button+' &nbsp;→</a></div>':''}
+${link?'<div style="margin-top:24px"><a target="_blank" rel="noopener" style="display:inline-block;background:#181818;color:#f7d797;border-radius:6px;padding:14px 19px;font:bold 15px/1.4 Arial,sans-serif;text-decoration:none" href="'+link+'">'+button+' &nbsp;→</a></div>':''}
 ${sign?'<div style="margin-top:23px;border-top:1px solid #d9d2c3;padding-top:16px;font:italic 20px Georgia,serif;color:#4f402a">'+sign+'</div>':''}</div>
 <div style="text-align:center;background:#171819;color:#dedbd4;font:13px/1.7 Arial,sans-serif;padding:20px 10px"><strong style="color:#e4c384">Foamoré Detailing</strong><br>Nerenweg 41, unit B4 · 9270 Laarne<br><a style="color:#eee" href="mailto:info@foamoredetailing.be">info@foamoredetailing.be</a><br><a style="color:#ccc" href="{{ unsubscribe }}">Uitschrijven</a></div></div>`
 }
@@ -179,6 +179,31 @@ if(op==='analytics'){
  const inquiries=await stmt("SELECT COUNT(*) AS n FROM studio WHERE k GLOB 'inbox/*' AND json_extract(v,'$.date') GLOB ?",period+'*').first()
  const report=await stmt("SELECT v FROM studio WHERE k GLOB 'reports/google/*' ORDER BY k DESC LIMIT 1").first()
  return reply({hits:hits.results,inquiries:inquiries.n,google:report?JSON.parse(report.v):null})
+}
+if(op==='mail-test'){
+ const a=await req.json().catch(()=>null)
+ const fail=(error,status=400)=>reply({error},status)
+ if(!a||typeof a.to!=='string'||a.to.length>254||!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(a.to))return fail('Vul één geldig testadres in.')
+ if(['name','notes','photo','url','cta','category'].some(k=>typeof a[k]!=='string')||!a.name.trim()||/[\r\n]/.test(a.name)||a.name.length>150||!a.notes.trim()||a.notes.length>9000)return fail('Controleer onderwerp en tekst.')
+ try{
+ for(const link of [a.url,a.photo])if(link&&(!link.startsWith('https://')||new URL(link).protocol!=='https:'))throw Error()
+ verifyBrand(a.name,a.notes,a.url,a.photo,a.cta,a.category)
+ }catch{return fail('Gebruik alleen Foamoré-inhoud en geldige https-links.')}
+ const safe=x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('{','&#123;')
+ const parts=a.notes.trim().split(/\n\s*\n/)
+ const sign=parts.length>1&&/^(Groetjes|Tot binnenkort|Joeri van Foamoré)/.test(parts.at(-1))?parts.pop():''
+ const fmt=x=>safe(x).replaceAll('\n','<br>')
+ const htmlContent=foamMail({title:safe(a.name),body:parts.map(fmt).join('<br><br>'),category:safe(a.category||'Nieuws uit de werkplaats'),photo:safe(a.photo),link:safe(a.url),button:safe(a.cta.trim()||'Plan je afspraak'),sign:fmt(sign)}).replace(/<a [^>]*href="{{ unsubscribe }}">Uitschrijven<\/a>/,'Testbericht · geen inschrijving')
+ if(htmlContent.length>60000)return fail('Maak je mail korter.')
+ if(!await foamDomainReady(env))return fail('Brevo kon de domeinstatus niet bevestigen. Probeer straks opnieuw.',503)
+ const now=Date.now()
+ const lock=await stmt("INSERT INTO studio(k,v) VALUES('mailTestTime',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v WHERE CAST(studio.v AS INTEGER)<?",String(now),now-15000).run()
+ if(!lock.meta.changes)return fail('Wacht 15 seconden voor de volgende test.',429)
+ try{
+ const res=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':env.BREVO_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({sender:foamSender,replyTo:foamSender,to:[{email:a.to}],subject:'[TEST] '+a.name,htmlContent}),signal:AbortSignal.timeout(12000)})
+ if(res.ok&&(await res.json()).messageId)return reply({accepted:true})
+ return fail('Brevo heeft de testmail niet aanvaard. Controleer het verzendaccount.',502)
+ }catch{return fail('Geen bevestiging van Brevo. Kijk eerst in je inbox.',502)}
 }
 if(op==='campaign'){
  if(!env.BREVO_API_KEY||!Number(await store.get('brevoFolder')))return reply({error:'Brevo is nog niet ingesteld.'},503)
