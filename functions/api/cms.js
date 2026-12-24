@@ -7,7 +7,9 @@ async function foamDomainReady(env){
  for(const suffix of ['/'+domain,'']){
   try{
    const res=await fetch('https://api.brevo.com/v3/senders/domains'+suffix,{headers:{'api-key':env.BREVO_API_KEY,accept:'application/json'},signal:AbortSignal.timeout(7000)})
-   if(!res.ok){status.push(res.status);continue}
+   if(!res.ok){const detail=await res.json().catch(()=>({}))
+    status.push({http:res.status,code:String(detail.code||'').replace(/[^a-z_]/gi,'').slice(0,32),reason:/\bip\b/i.test(detail.message)?'IP':/permission|scope|access/i.test(detail.message)?'permission':'other'})
+    continue}
    const data=await res.json()
    const d=suffix?data:(data.domains||[]).find(x=>(x.domain_name||x.domainName||x.name||x.domain)===domain)
    const correct=d&&(d.domain_name||d.domainName||d.name||d.domain||domain)===domain
