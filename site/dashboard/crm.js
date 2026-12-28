@@ -220,6 +220,23 @@ function planner(all){
  el.before(footer)
  agendaBox(footer)
 }
+function adsReport(data){
+ const panel=document.createElement('article')
+ panel.className='googleStats'
+ const fmt=n=>n.toLocaleString('nl-BE',{maximumFractionDigits:2})
+ const euro=n=>n.toLocaleString('nl-BE',{style:'currency',currency:'EUR'})
+ const card=c=>{
+ let body='<p>Nog niet gepubliceerd. Er zijn nog geen advertentieresultaten.</p>'
+ if(!c.draft){
+ const totals=[['Vertoningen',fmt(c.impressions)],['Klikken',fmt(c.clicks)],['Klikratio',c.impressions?fmt(c.clicks*100/c.impressions)+'%':'—'],['Kosten',euro(c.cost)],['Per klik',c.clicks?euro(c.cost/c.clicks):'—'],['Conversies',c.conversions==null?'—':fmt(c.conversions)]]
+ body='<div class="gTotals" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:8px">'+totals.map(([k,v])=>'<div>'+k+'<strong>'+esc(v)+'</strong></div>').join('')+'</div>'
+ if(c.trackingIncomplete)body+='<p>Google meet conversies nog niet volledig. Het aantal aanvragen kan dus hoger liggen.</p>'
+ }
+ return '<section style="border-top:1px solid #ffffff24;padding:14px 0;overflow-wrap:anywhere"><strong>'+esc(c.name)+'</strong><div style="color:#eac67e;margin:6px 0 12px">'+esc(c.status)+'</div>'+body+'</section>'
+ }
+ panel.innerHTML='<h3>Google Ads</h3><p>Eigen rapportperiode · '+esc(data.period)+'<br>Laatste controle op '+esc(data.asOf.split('-').reverse().join('-'))+'</p>'+data.campaigns.map(card).join('')
+ return panel
+}
 function draw(){
  const all=[...rows,...inbox.filter(x=>!by(x.id))].sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||'')))
  const inPeriod=r=>r.date.startsWith(year+(month?'-'+month:''))
@@ -282,6 +299,11 @@ function draw(){
  const taskStrip=strip.cloneNode(false)
  taskStrip.innerHTML='<button data-tab="14">Taken ›<span id="nextTask"></span></button><button class="gold" id="newTask">+ Taak</button>'
  strip.after(taskStrip)
+ const adsLink=document.createElement('button')
+ adsLink.dataset.tab='12'
+ adsLink.textContent='Google Ads · Campagnes bekijken ›'
+ adsLink.style.cssText='width:100%;margin:8px 0;padding:12px;white-space:normal'
+ taskStrip.after(adsLink)
  $('newTask').onclick=()=>follow({status:'Taak'})
  planner(all)
  const schedule=document.createElement("section")
@@ -369,8 +391,9 @@ function draw(){
  root.before(filters)
  const token=year+(month?'-'+month:'')
  root.textContent='Statistieken ophalen…'
- call('analytics',token).then(({hits,inquiries,google})=>{
+ call('analytics',token).then(({hits,inquiries,google,ads})=>{
  if(!root.isConnected)return
+ if(ads?.campaigns?.length)root.closest("article").before(adsReport(ads))
  if(google){
  const panel=document.createElement('article')
  panel.className='googleStats'

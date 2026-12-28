@@ -191,7 +191,8 @@ if(op==='analytics'){
  const hits=await stmt("SELECT substr(k,18) AS category, SUM(CAST(v AS INTEGER)) AS n FROM studio WHERE k GLOB ? GROUP BY category",'stats/'+period+'*').all()
  const inquiries=await stmt("SELECT COUNT(*) AS n FROM studio WHERE k GLOB 'inbox/*' AND json_extract(v,'$.date') GLOB ?",period+'*').first()
  const report=await stmt("SELECT v FROM studio WHERE k GLOB 'reports/google/*' ORDER BY k DESC LIMIT 1").first()
- return reply({hits:hits.results,inquiries:inquiries.n,google:report?JSON.parse(report.v):null})
+ const ads=await stmt("SELECT v FROM studio WHERE k='reports/ads/foamore'").first()
+ return reply({ads:ads?JSON.parse(ads.v):null,hits:hits.results,inquiries:inquiries.n,google:report?JSON.parse(report.v):null})
 }
 if(op==='mail-test'){
  const a=await req.json().catch(()=>null)
